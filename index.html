@@ -88,14 +88,14 @@ function fmt(d){return d.toLocaleDateString("en-IN",{weekday:"short",day:"numeri
 const ST={
 source:{l:"Fabric sourcing",k:"f",c:"Fabric type, GSM and shade match the order; quantity received matches the bill; one lot per style."},
 arrive:{l:"Buyer material arrival",k:"f",c:"Count and record everything the buyer sends; raise any mismatch with the buyer before starting."},
-cut:{l:"Cutting",k:"r",c:"Fabric slip filled; cut count matches ratio; print bag and non-print bag tied and tagged together; leftover returned to Kashish."},
+cut:{l:"Cutting",k:"r",c:"Fabric slip filled; cut count matches ratio; print bag and non-print bag tied and tagged together; leftover returned to the store and entered in the Store tab."},
 print:{l:"Printing + curing",k:"r",c:"Screens and paste ready; first piece approved; counts signed at handover; rejects within 2%."},
 emb:{l:"Embroidery / outsourced work",k:"f",c:"Dispatch to vendor logged with count; return count checked against dispatch."},
 stitch:{l:"Stitching",k:"r",c:"Labels and trims checked before starting; counts signed; rework within 3%."},
 pps:{l:"Pre-production sample",k:"f",c:"Pre-production sample made, approved by the buyer in writing and kept in hand before any cutting starts."},
 bundle:{l:"Bundling, labelling, segregation",k:"f",c:"Bundles tied and labelled by size and lot; parts split by destination (print, embroidery, in-house); one parcel label and packing list per destination."},
 cure:{l:"Curing",k:"f",c:"Cure fully; spot-check one piece per batch; helper counts and hands cured panels to Neha, who packs them with all stitching trims into one parcel."},
-finish:{l:"Thread cut, QC, press, pack",k:"f",c:"100% QC; packing list matches job order; challan photo shared with buyer."}};
+finish:{l:"Thread cut, QC, press, pack, dispatch",k:"f",c:"100% QC; packed count matches the cutting count; dispatch logged on the dispatch desk with challan and tracking; challan photo shared with buyer."}};
 const TYPES={full:{n:"Cut to pack",s:["source","cut","bundle","print","cure","stitch","finish"]},
 print:{n:"Print only (buyer sends material)",s:["arrive","print","cure","finish"]},
 blank:{n:"Plain blank (we source, no print)",s:["source","cut","bundle","stitch","finish"]},
@@ -163,7 +163,7 @@ t+=`\nSCHEDULE\n`+r.rows.filter(x=>x.e).map(x=>`${ST[x.k].l}: ${fmt(x.s)} – ${
 function cp(id){const el=$("#rq"+id);el.select();try{document.execCommand("copy")}catch(e){}}
 function sheetSample(id){const o=ordr(id),r=plan(active())[id];if(!r)return;const dl=addWork(parse(o.start),10);
 const F=(l,v)=>`<td><small>${l}</small><br><b>${esc(v)}</b>&nbsp;</td>`,row=(...c)=>`<tr>${c.join("")}</tr>`,H=t=>`<tr><th colspan="4">${t}</th></tr>`;
-const S2=[["Fabric Issued","1","","Sunil"],["Cutting","1","Sunil",""],["Printing / Embroidery","1","",""],["Curing / Outsource Return","1","","Neha"],["Panel Matching (Neha)","1 set","Neha",""],["Stitching","1","",""],["Thread Cut + Press","1","",""],["Final QC","1","QC Lady","Kashish"],["Pack + Dispatch","1","Kashish",""]];
+const S2=[["Fabric Issued","1","","Sunil"],["Cutting","1","Sunil",""],["Printing / Embroidery","1","",""],["Curing / Outsource Return","1","","Neha"],["Panel Matching (Neha)","1 set","Neha",""],["Stitching","1","",""],["Thread Cut + Press","1","",""],["Final QC","1","QC Lady",tn("dispatch")],["Pack + Dispatch","1",tn("dispatch"),""]];
 $("#ov").innerHTML=`<div class="np btns" style="margin:0 0 10px"><button class="pri" onclick="window.print()">Print</button><button onclick="$('#ov').hidden=true">Close</button></div><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">DESIGNER STITCH SAMPLE JOB ORDER</b><span style="border:3px solid #c0392b;color:#c0392b;font-weight:900;padding:2px 10px">SAMPLE</span></div><div style="font-size:12px;margin:4px 0">Open one per sample request. 10-day clock starts from BUYER SPEC CONFIRMED date. Rakhi owns this job order from open to dispatch.</div>`+
 `<table>${H("1. ORDER IDENTITY")}${row(F("Sample Job Order No.",o.no),F("Buyer Name",o.buyer),F("Style Name / Ref No.",(o.code||"")+" "+o.style),F("Revision Round","R1 / R2 / R3"))}${row(F("Spec Confirmed Date (10-day clock starts here)",fmt(parse(o.start))),F("Sample Dispatch Deadline",fmt(dl)),F("Sample Size",""),F("Opened by (Rakhi)",""))}</table>`+
 `<table style="margin-top:6px">${H("2. FABRIC AND MATERIAL")}${row(F("Fabric Type",o.fabric),F("Fabric Colour",o.colour),F("Fabric Source / Vendor",o.vendor||""),F("From Sampling Rack? Y / N",""))}${row(F("Trims Required",o.trims),F("Neck Label Y / N",""),F("Size Label Y / N",""),F("Washcare Label Y / N",""))}${row(F("Hangtag Y / N",""),F("Polybag Type",""),F("",""),F("",""))}</table>`+
@@ -461,4 +461,5 @@ function render(){$("#today").textContent="Today: "+fmt(new Date());
 $("#tabs").innerHTML=[["todo","To-do"],["orders","Orders ("+active().length+")"],["new","New"],["plan","Planner"],["req","Buy list"],["inv","Store"],["leads","Leads"],["gar","Garments"],["set","Settings"]].map(t=>`<button class="${tab===t[0]?"on":""}" onclick="tab='${t[0]}';msg='';render()">${t[1]}</button>`).join("");
 try{$("#v").innerHTML=tab==="todo"?viewToday():tab==="orders"?viewOrders():tab==="new"?viewNew():tab==="leads"?viewLeads():tab==="gar"?viewGar():tab==="plan"?viewPlan():tab==="inv"?viewInv():tab==="req"?viewReq():viewSet();if(tab==="new"){pv();sh()}}catch(e){$("#v").innerHTML='<div class="card" style="color:var(--rd)">This screen hit a problem: '+esc(e.message)+'. Please send me this message.</div>'}}
 render();initDb();new MutationObserver(()=>{const b=document.querySelector("#ov .np");if(b&&!b.querySelector(".sv")){const x=document.createElement("button");x.className="sv";x.textContent="Save as file";x.onclick=saveOv;b.appendChild(x)}}).observe(document.querySelector("#ov"),{childList:true});
-</script></body></html>
+</script>
+<script src="agents.js"></script></body></html>
