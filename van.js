@@ -43,8 +43,25 @@ function kmeans(pts, k, iters = 12) {
 }
 
 // ---------- reading the file ----------
+const vScript = src => new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = () => no(new Error("could not load " + src)); document.head.appendChild(t); });
 async function vLoad(file) {
-  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+  const ext = (file.name.match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase(), head = new Uint8Array(await file.slice(0, 8).arrayBuffer()), sig = String.fromCharCode(...head.slice(0, 4));
+  if (ext === "psd" || ext === "psb" || sig === "8BPS") {
+    await vScript("lib/ag-psd.js");
+    const psd = agPsd.readPsd(await file.arrayBuffer(), { skipLayerImageData: true, skipThumbnail: true });
+    if (!psd.canvas) throw new Error("this PSD was saved without a flattened image. In Photoshop, turn on 'Maximize compatibility' when saving, or export as PNG/PDF.");
+    return psd.canvas;
+  }
+  if (["tif", "tiff"].includes(ext) || sig === "II*\0" || sig === "MM\0*") {
+    await vScript("lib/pako.min.js"); await vScript("lib/utif.js");
+    const buf = await file.arrayBuffer(), ifds = UTIF.decode(buf); UTIF.decodeImage(buf, ifds[0]);
+    const rgba = UTIF.toRGBA8(ifds[0]), cv = document.createElement("canvas"); cv.width = ifds[0].width; cv.height = ifds[0].height;
+    cv.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer), cv.width, cv.height), 0, 0); return cv;
+  }
+  if (["eps", "ps"].includes(ext) || sig === "%!PS" || (head[0] === 0xC5 && head[1] === 0xD0)) throw new Error("EPS files cannot be opened on a phone. In Illustrator / CorelDRAW use File → Save As → PDF (or AI with 'PDF compatible'), then give Van that file.");
+  if (["cdr"].includes(ext)) throw new Error("CorelDRAW .cdr files cannot be opened outside CorelDRAW. Use File → Export → PDF or PNG (300 dpi), then give Van that file.");
+  if (ext === "ai" && sig !== "%PDF") throw new Error("this .ai file was saved without 'Create PDF compatible file'. In Illustrator: File → Save As → tick 'Create PDF Compatible File', or Save a Copy as PDF.");
+  if (file.type === "application/pdf" || ["pdf", "ai"].includes(ext) || sig === "%PDF") {
     const pdfjs = await import("./lib/pdf.min.mjs");
     pdfjs.GlobalWorkerOptions.workerSrc = "lib/pdf.worker.min.mjs";
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
@@ -56,9 +73,12 @@ async function vLoad(file) {
     return cv;
   }
   const url = URL.createObjectURL(file), img = new Image();
-  await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("This file could not be opened as a picture.")); img.src = url; });
-  const cv = document.createElement("canvas"); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
-  cv.getContext("2d").drawImage(img, 0, 0); URL.revokeObjectURL(url);
+  await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error(ext === "heic" || ext === "heif" ? "this phone cannot open HEIC photos here. Share the photo as JPG (iPhone: Settings → Camera → Formats → Most Compatible) and try again." : "this file could not be opened as a picture.")); img.src = url; });
+  let w = img.naturalWidth || 2400, h = img.naturalHeight || 2400;
+  if (ext === "svg" || file.type === "image/svg+xml") { const k = 2400 / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const cx = cv.getContext("2d");
+  if (ext === "svg") { cx.fillStyle = "#fff"; cx.fillRect(0, 0, w, h); }
+  cx.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
   return cv;
 }
 function fitCanvas(src, max) {
@@ -280,7 +300,7 @@ function vMove(i, d) { const a = VN.job.screens, j = i + d; if (j < 0 || j >= a.
 
 function deskVan() {
   const J = VN.job, ol = S.orders.filter(o => !isDone(o)).map(o => `<option value="${esc(o.no)}">${esc(o.buyer)} ${esc(o.style)}</option>`).join("");
-  let h = `<div class="card"><b>Give Van an artwork</b><div class="mu">JPG, PNG or PDF. Van starts as soon as you pick the file. Set the print width first (cm across the chest, like 33.44).</div>
+  let h = `<div class="card"><b>Give Van an artwork</b><div class="mu">JPG, PNG, PDF, AI, PSD, TIFF, SVG, WEBP. Van starts as soon as you pick the file. Set the print width first (cm across the chest, like 33.44).</div>
   <div class="g2"><label>Job / design name<input id="vn_n" value="${esc(J ? J.name : "")}" placeholder="SAY 10 front"></label><label>Order no.<input id="vn_o" list="vn_ol" value="${esc(J ? J.order : "")}"><datalist id="vn_ol">${ol}</datalist></label>
   <label>Print width (cm)<input id="vn_w" type="number" inputmode="decimal" value="${J ? J.wcm : 30}" onchange="vSet('wcm',+this.value||30)"></label><label>Garment colour<input id="vn_g" type="color" value="${J ? J.garment : "#ffffff"}" onchange="vSet('garment',this.value)"></label>
   <label>Number of colours<select id="vn_k">${["Auto", 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(n => `<option value="${n === "Auto" ? 0 : n}" ${J && J.ran && J.ran.k === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
@@ -288,7 +308,7 @@ function deskVan() {
   <label>White underbase<select id="vn_u"><option value="auto">Auto (dark garment = yes)</option><option value="yes">Yes</option><option value="no">No</option></select></label></div>
   <label>Soft shading / gradients<select id="vn_h"><option value="0">Solid colours only</option>${[35, 45, 55, 65].map(l => `<option value="${l}" ${J && J.ran && J.ran.lpi === l ? "selected" : ""}>Halftone dots – ${l} LPI${l === 45 ? " (most tees)" : l === 35 ? " (bold, easy to print)" : l === 65 ? " (fine, needs 230 mesh)" : ""}</option>`).join("")}</select></label>
   <label class="ck"><input type="checkbox" id="vn_bg" checked> Remove background (paper / garment colour around the art)</label>
-  <label style="margin-top:10px"><span class="pri" style="display:block;text-align:center;padding:12px;border-radius:8px;background:var(--ac);color:#fff;font-size:15px">${VN.busy ? "Van is working…" : "Choose artwork file"}</span><input type="file" accept="image/*,application/pdf,.pdf" style="display:none" ${VN.busy ? "disabled" : ""} onchange="vFile(this.files[0])"></label>
+  <label style="margin-top:10px"><span class="pri" style="display:block;text-align:center;padding:12px;border-radius:8px;background:var(--ac);color:#fff;font-size:15px">${VN.busy ? "Van is working…" : "Choose artwork file"}</span><input type="file" accept="image/*,application/pdf,.pdf,.ai,.psd,.psb,.tif,.tiff,.svg,.eps,.cdr,.webp,.heic" style="display:none" ${VN.busy ? "disabled" : ""} onchange="vFile(this.files[0])"></label>
   <div id="vn_msg" class="mu" style="margin-top:8px">${esc(VN.msg)}</div>${J && J.src && !VN.busy ? `<button style="margin-top:6px" onclick="vRun(vOpts())">Run again with these settings</button>` : ""}</div>`;
   if (J && J.screens && !VN.busy) {
     const n = J.screens.length;

@@ -64,6 +64,7 @@ const _ldSet = ldSet;
 ldSet = function (id, k, v) { const l = (S.leads || []).find(x => x.id === id); if (l && k === "st" && v === "Won" && !l.wd) l.wd = today(); _ldSet(id, k, v); };
 const _ldWin = ldWin;
 ldWin = function (id) { const l = (S.leads || []).find(x => x.id === id); if (l && !l.wd) l.wd = today(); _ldWin(id); };
+const _addOrder = addOrder;
 addOrder = function () { const n = S.orders.length; _addOrder(); if (S.orders.length > n) { const o = S.orders.find(x => !x.created && !S._seen?.[x.id] && /^\d{12,}$/.test(x.id) && Date.now() - +x.id < 6e4); if (o) { o.created = today(); save(); } } };
 
 // ---------- who owns each to-do ----------

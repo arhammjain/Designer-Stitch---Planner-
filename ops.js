@@ -454,3 +454,124 @@ viewTeam = function () {
 };
 document.querySelector("h1").innerHTML = `<span class="logo">DS</span> Designer Stitch`;
 render();
+
+// ======================================================================
+// 6. CONTACTS: phone numbers from the phone's contacts or a .vcf file
+// ======================================================================
+const normPh = p => { const d = (p || "").replace(/\D/g, ""); return d.length === 10 ? "91" + d : d.replace(/^0+/, ""); };
+async function ctPick(name) {
+  if (!("contacts" in navigator && navigator.contacts.select)) { alert("This phone's browser cannot open contacts directly (works in Chrome on Android). Type the number, or import a contacts file (.vcf) below."); return; }
+  try { const r = await navigator.contacts.select(["name", "tel"], { multiple: false }); if (r[0] && r[0].tel[0]) { cli(name).ph = r[0].tel[0]; save(); render(); } } catch (e) { }
+}
+async function vcfImport(f) {
+  if (!f) return; const t = await f.text(), cards = t.split(/END:VCARD/i), C = [];
+  cards.forEach(c => { const n = (c.match(/\nFN[^:]*:(.*)/i) || [])[1], tel = (c.match(/\nTEL[^:]*:(.*)/i) || [])[1]; if (n && tel) C.push({ n: n.trim(), ph: tel.trim() }); });
+  S.contacts = C; let m = 0; const low = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  clientList().forEach(cl => { if (cli(cl).ph) return; const k = low(cl); const hit = C.find(x => low(x.n) === k) || C.find(x => k.length > 3 && low(x.n).includes(k)); if (hit) { cli(cl).ph = hit.ph; m++; } });
+  save(); alert(`Read ${C.length} contacts. Matched phone numbers for ${m} clients. Check the rest by hand.`); render();
+}
+
+// ======================================================================
+// 7. TRISHA: reconnect with old clients (one tap per client on WhatsApp Business)
+// ======================================================================
+function lastOrders() { const L = {}; S.orders.forEach(o => { const c = (o.buyer || "").trim(); if (!c) return; const d = cdate(o); if (!L[c] || d > L[c].d) L[c] = { d, o }; }); return L; }
+const RTPL = {
+  "Catch-up": (n, o) => `Hi ${n}! ${tn("crm")} here from ${co().name} 😊 Hope the ${o && o.style ? o.style : "last batch"} did well for you! We're planning our production slots for the coming weeks – anything new in the pipeline we can sample or quote for you?`,
+  "New season": (n) => `Hi ${n}! New season at ${co().name} 🧵 – fresh fabrics (heavy 240–300 GSM, French terry, waffle), puff / HD / discharge prints and quick 10-day samples. Want me to share the latest catalogue and price list?`,
+  "Reorder": (n, o) => `Hi ${n}! Shall we run a repeat of ${o ? (o.style || o.code || "your last order") : "your last order"}? Patterns and screens are ready with us, so a reorder can ship faster. Just send the quantities by size 👍`,
+  "Feedback": (n, o) => `Hi ${n}, quick check from ${co().name} – how was the quality and delivery on ${o ? o.no : "your last order"}? Anything we should do better next time? Your feedback really helps us 🙏`
+};
+let rcTpl = "Catch-up";
+function deskReconnect() {
+  const L = lastOrders(), act = new Set(active().map(o => o.buyer)), rows = Object.entries(L).filter(([n]) => !act.has(n)).sort((a, b) => a[1].d.localeCompare(b[1].d)), crm = S.crm || {};
+  const done30 = n => (crm[n] || []).some(x => x.d >= daysAgo(30)), todo = rows.filter(([n]) => !done30(n)), noPh = rows.filter(([n]) => !phoneOf(n)).length;
+  return `<div class="card"><b>📣 Reconnect with old clients (${todo.length} to contact)</b><div class="mu">Every client with no running order. Pick a message, tap WhatsApp – it opens in WhatsApp Business with the message ready (it opens whichever WhatsApp the phone uses; set WhatsApp Business as the default). Then tap "Contacted" and note the reply. Target: everyone contacted once a month.</div>
+  <div class="seg">${Object.keys(RTPL).map(k => `<button class="${rcTpl === k ? "on" : ""}" onclick="rcTpl='${k}';render()">${k}</button>`).join("")}</div>
+  ${noPh ? `<div class="mu" style="margin-top:8px">⚠️ ${noPh} clients have no phone number. <label style="display:inline">Import phone contacts (.vcf)<input type="file" accept=".vcf,text/vcard,text/x-vcard" onchange="vcfImport(this.files[0])"></label><small>Android: Contacts app → menu → Export (.vcf). iPhone: select contacts → Share.</small></div>` : ""}
+  ${todo.slice(0, 40).map(([n, x]) => { const ph = phoneOf(n), id = "rc_" + n.replace(/\W/g, ""); return `<div class="st"><div style="flex:1"><b>${esc(n)}</b> <span class="chip am">${Math.round((Date.now() - parse(x.d)) / DAY)} days</span><small>last: ${esc(x.o.no)} ${esc(x.o.style || "")} · ${fmt(parse(x.d))}${(crm[n] || []).length ? " · note: " + esc(crm[n].slice(-1)[0].note) : ""}</small>
+   ${ph ? "" : `<div style="display:flex;gap:6px;margin-top:4px"><input type="tel" placeholder="phone" onchange="cli(this.dataset.c).ph=this.value;save();render()" data-c="${esc(n)}"><button onclick="ctPick(this.dataset.c)" data-c="${esc(n)}">📇</button></div>`}
+   <div style="display:flex;gap:6px;margin-top:4px"><input id="${id}" placeholder="their reply / note"><button onclick="crmLog(this.dataset.c,'${id}')" data-c="${esc(n)}">Contacted</button></div>
+   ${ph ? `<div class="btns"><a class="btn pri" target="_blank" href="${wa(ph, RTPL[rcTpl](n, x.o))}">💬 WhatsApp</a><a class="btn" href="tel:${esc(ph)}">📞 Call</a></div>` : ""}</div></div>`; }).join("") || `<div class="mu">Everyone was contacted in the last 30 days. 🎉</div>`}</div>`;
+}
+
+// ======================================================================
+// 8. SALES: find leads in exported WhatsApp chats
+// ======================================================================
+async function unzipTxt(buf) { // minimal zip reader for WhatsApp "_chat.txt"
+  const v = new DataView(buf), out = []; let p = 0;
+  while (p + 30 < buf.byteLength && v.getUint32(p, true) === 0x04034b50) {
+    const m = v.getUint16(p + 8, true), cs = v.getUint32(p + 18, true), nl = v.getUint16(p + 26, true), el = v.getUint16(p + 28, true), name = new TextDecoder().decode(new Uint8Array(buf, p + 30, nl)), st = p + 30 + nl + el;
+    if (/\.txt$/i.test(name)) { const data = new Uint8Array(buf, st, cs); out.push(m === 0 ? new TextDecoder().decode(data) : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text()); }
+    p = st + cs;
+  }
+  return out.join("\n");
+}
+const LEADW = /\b(price|prices|pricing|rate|rates|quote|quotation|cost|moq|minimum|sample|samples|bulk|pcs|pieces|qty|quantity|order|manufactur\w*|t-?shirts?|tees?|hoodies?|sweatshirts?|oversized|joggers?|lowers?|gsm|print(ing)?|puff|dtf|embroider\w*|catalog(ue)?|delivery|deliver|brand|launch|drop|collection|tech ?pack|fabric)\b/gi;
+function parseChat(txt, fname) {
+  const re = /^\[?(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4}),?\s+(\d{1,2}:\d{2})(?::\d{2})?\s*([ap]\.?m\.?)?\]?\s*(?:-\s*)?([^:]{1,60}):\s(.*)$/i, msgs = [];
+  txt.replace(/\r/g, "").replace(/[\u200e\u200f\u202a-\u202e]/g, "").split("\n").forEach(l => { const m = l.match(re); if (m) { let y = +m[3]; if (y < 100) y += 2000; msgs.push({ d: `${y}-${String(m[2]).padStart(2, "0")}-${String(m[1]).padStart(2, "0")}`, a: m[6].trim(), t: m[7] }); } else if (msgs.length) msgs[msgs.length - 1].t += " " + l; });
+  if (!msgs.length) return null;
+  const cnt = {}; msgs.forEach(x => cnt[x.a] = (cnt[x.a] || 0) + 1);
+  let them = ((fname || "").match(/WhatsApp Chat (?:with|-)\s*(.+?)(?:\.txt|\.zip)?$/i) || [])[1];
+  const me = (S.waMe || "").toLowerCase(), people = Object.keys(cnt);
+  if (!them || !cnt[them]) them = people.filter(p => !me || !p.toLowerCase().includes(me)).sort((a, b) => cnt[b] - cnt[a])[0] || people[0];
+  const theirs = msgs.filter(x => x.a === them), words = {}; theirs.forEach(x => (x.t.match(LEADW) || []).forEach(w => words[w.toLowerCase()] = (words[w.toLowerCase()] || 0) + 1));
+  const score = Object.values(words).reduce((a, b) => a + b, 0), last = msgs[msgs.length - 1];
+  return { n: them, ph: /^[+\d][\d\s-]{8,}$/.test(them) ? them : "", n0: msgs.length, first: msgs[0].d, last: last.d, lastBy: last.a === them ? "them" : "us", score, words: Object.keys(words).sort((a, b) => words[b] - words[a]).slice(0, 6), recent: theirs.slice(-3).map(x => x.t.slice(0, 160)) };
+}
+async function waImport(files) {
+  const res = [];
+  for (const f of files) { const buf = await f.arrayBuffer(), txt = /\.zip$/i.test(f.name) ? await unzipTxt(buf) : new TextDecoder().decode(buf); const r = parseChat(txt, f.name); if (r) res.push(r); }
+  S.waScan = (S.waScan || []).filter(x => !res.some(r => r.n === x.n)).concat(res); save(); render();
+  alert(`Read ${res.length} chat${res.length === 1 ? "" : "s"}.`);
+}
+function waLead(i) {
+  const r = S.waScan[i]; S.leads = S.leads || [];
+  S.leads.push({ id: String(Date.now()), n: r.n, c: r.ph, s: "WhatsApp", v: "", w: r.words.join(", "), wants: r.recent.slice(-1)[0] || "", nx: today(), st: "Contacted", note: "", log: [{ d: today(), t: `Found in WhatsApp chat (${r.n0} messages, last ${fmt(parse(r.last))}${r.lastBy === "them" ? ", waiting for OUR reply" : ""})`, by: tn("sales") }] });
+  if (r.ph) cli(r.n).ph = r.ph; r.added = 1; save(); render();
+}
+function deskWaScan() {
+  const L = (S.waScan || []).map((r, i) => ({ ...r, i })).filter(r => !r.added && !r.skip).sort((a, b) => (b.lastBy === "them") - (a.lastBy === "them") || b.score - a.score), cl = new Set(clientList().map(c => c.toLowerCase()));
+  return `<details class="card" ${L.length ? "open" : ""}><summary><b>🔎 Find leads in WhatsApp Business chats</b> <span class="mu">${L.length ? L.length + " to review" : ""}</span></summary>
+  <div class="mu" style="line-height:1.6">In WhatsApp Business open a chat → ⋮ → More → <b>Export chat</b> → <b>Without media</b> → save to Files. Do this for every enquiry chat (or all chats with unknown numbers), then pick them all here. Nothing leaves the phone – Jordan's desk reads them and shows who asked about prices, MOQ, samples etc., and who is still waiting for a reply.</div>
+  <label>Your own name as it appears in chats<input value="${esc(S.waMe || "")}" placeholder="Designer Stitch" onchange="S.waMe=this.value;save()"></label>
+  <label>Chat files (.txt or .zip, many at once)<input type="file" multiple accept=".txt,.zip,text/plain,application/zip" onchange="waImport([...this.files])"></label>
+  ${L.map(r => `<div class="st"><div style="flex:1"><b>${esc(r.n)}</b> ${r.lastBy === "them" ? '<span class="chip rd">waiting for our reply</span>' : ""} ${cl.has(r.n.toLowerCase()) ? '<span class="chip gn">existing client</span>' : ""} <span class="chip ${r.score >= 5 ? "gn" : r.score ? "am" : "ac"}">interest ${r.score}</span><small>${r.n0} messages · last ${fmt(parse(r.last))} · ${esc(r.words.join(", "))}</small>${r.recent.map(t => `<small>“${esc(t)}”</small>`).join("")}<div class="btns"><button class="pri" onclick="waLead(${r.i})">➕ Add as lead</button><button onclick="S.waScan[${r.i}].skip=1;save();render()">Not a lead</button></div></div></div>`).join("")}</details>`;
+}
+
+// ======================================================================
+// 9. DAVID: Instagram + WhatsApp Business auto-replies and content plan
+// ======================================================================
+const AUTO = [
+  ["Greeting message (WhatsApp Business)", () => `Hi! 👋 Welcome to ${co().name} – clothing manufacturing & screen printing for brands.\nWe do: cut & sew tees, hoodies, joggers · puff / HD / discharge / DTF print · embroidery · washes.\nMOQ from 50 pcs per style · samples in 7–10 days.\nTell us: garment, quantity, fabric/GSM and print – we'll send a quote today.`],
+  ["Away message", () => `Thanks for messaging ${co().name}! We're away right now (10 AM–7 PM, Mon–Sat). Share your garment, quantity and design – ${tn("sales")} will reply first thing.`],
+  ["Quick reply /price", () => `Our pricing depends on fabric, GSM, print and quantity. Typical oversized 240 GSM tee with 1 print: ₹___ – ₹___ at 100 pcs. Send your tech pack or reference and quantity for an exact quote.`],
+  ["Quick reply /moq", () => `MOQ is 50 pcs per style per colour (sizes can be split). Samples can be made in 1 pc.`],
+  ["Quick reply /sample", () => `Sampling takes 7–10 working days. Sample cost ₹___ per piece, adjusted in the bulk order. Share your design / tech pack to start.`],
+  ["Quick reply /catalogue", () => `Here's our catalogue and fabric list: ___ (link). Which style are you looking at?`],
+  ["Instagram DM auto-reply (Meta Business Suite → Inbox → Automations → Instant reply)", () => `Hey! Thanks for reaching out to ${co().name} 🧵 We manufacture for streetwear & D2C brands – tees, hoodies, joggers with premium prints. Drop your WhatsApp number or message us on WhatsApp for a quick quote!`],
+  ["Instagram comment reply (keyword 'PRICE')", () => `Sent you a DM with prices! 📩`]
+];
+const POSTS = ["Behind the scenes: screen being exposed / printed (Reel, 15 s)", "Fabric close-up: 240 vs 300 GSM, feel and drape (Carousel)", "Client drop spotlight – tag the brand (Post + Story)", "Puff print / HD print process in slow motion (Reel)", "‘How to start your clothing brand’ tip – MOQ, tech pack, sampling (Carousel)", "Packing & dispatch day – boxes going out (Story)", "Before/after: sample → bulk (Reel)"];
+function copyTxt(t) { navigator.clipboard && navigator.clipboard.writeText(t).then(() => alert("Copied – paste it in WhatsApp Business / Instagram.")); }
+function deskAuto() {
+  const d = new Date().getDay();
+  return `<div class="card"><b>🤖 Auto-replies – paste once, they run forever</b><div class="mu">WhatsApp Business app → ⚙️ Business tools → Greeting message / Away message / Quick replies. Instagram → Meta Business Suite → Inbox → Automations (instant reply, FAQs, comment keywords). Fill the ___ once.</div>${AUTO.map(([t, f], i) => `<div class="st"><div style="flex:1"><b>${esc(t)}</b><small style="white-space:pre-wrap">${esc(f())}</small></div><button onclick="copyTxt(AUTO[${i}][1]())">Copy</button></div>`).join("")}</div>
+  <div class="card"><b>📸 Instagram plan this week</b>${POSTS.map((p, i) => `<div class="st"><div style="flex:1;${i === (d + 6) % 7 ? "font-weight:700" : ""}">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][i]} – ${esc(p)}</div></div>`).join("")}<div class="mu" style="margin-top:6px">Post at 7–9 PM. Every post ends with "DM / WhatsApp us to make your brand's merch".</div></div>`;
+}
+
+// wire into desks
+const _va2 = viewAgent;
+viewAgent = function (r) { let h = _va2(r); if (r === "crm") h += deskReconnect(); if (r === "marketing") h += deskAuto(); if (r === "sales") h += deskWaScan(); return h; };
+const _vl2 = viewLeads;
+viewLeads = function () { const h = _vl2(), k = h.indexOf('<details class="card"><summary><b>➕ New lead'); return k > 0 ? h.slice(0, k) + deskWaScan() + h.slice(k) : h + deskWaScan(); };
+const _ex3 = extraTasks;
+extraTasks = function () {
+  const t = _ex3(), L = lastOrders(), act = new Set(active().map(o => o.buyer)), crm = S.crm || {};
+  const n = Object.keys(L).filter(c => !act.has(c) && !(crm[c] || []).some(x => x.d >= daysAgo(30))).length;
+  if (n) t.push([52, `Reconnect with ${Math.min(n, 5)} old clients today (${n} not contacted this month)`, go("crm"), "crm"]);
+  const w = (S.waScan || []).filter(r => !r.added && !r.skip && r.lastBy === "them").length;
+  if (w) t.push([88, `${w} WhatsApp enquiries are waiting for our reply`, "tab='leads';render()", "sales"]);
+  return t;
+};
+render();
