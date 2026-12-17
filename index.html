@@ -233,7 +233,7 @@ return`<div class="card"><div class="g2">
 <label class="acw">Fabric vendor<input value="${esc(D.vendor)}" oninput="D.vendor=this.value;ac(this,'v')" onfocus="ac(this,'v')" onblur="setTimeout(()=>acHide('v'),250)" autocomplete="off" placeholder="type to search vendors"><div class="acb" id="ac_v"></div></label>
 <label>Fabric colour<input value="${esc(D.colour)}" oninput="D.colour=this.value"></label></div>
 <label>Fabric quantity needed (rolls, kg or metres)<input value="${esc(D.fqty)}" oninput="D.fqty=this.value"></label>
-<div class="g2"><label>Garment (decides stitching machines)<select onchange="D.gar=this.value;rc();pv()">${Object.entries(GAR).map(([k,v])=>`<option value="${k}" ${D.gar===k?"selected":""}>${v.n}</option>`).join("")}</select></label>
+<div class="g2"><label>Garment (decides stitching machines)<select onchange="D.gar=this.value;rc();pv();bomFill()">${Object.entries(GAR).map(([k,v])=>`<option value="${k}" ${D.gar===k?"selected":""}>${v.n}</option>`).join("")}</select></label>
 <label>Cutting batches (each fabric, style or colour is cut separately)<input type="number" inputmode="numeric" value="${D.batches}" oninput="D.batches=+this.value||1;pv()"></label>
 <label>Printing speed for this print (pcs per day, blank = default)<input type="number" inputmode="numeric" value="${esc(D.pcap)}" oninput="D.pcap=this.value;pv()"></label></div>
 <label>Trims, labels and other items (one per line)<textarea oninput="D.trims=this.value">${esc(D.trims)}</textarea></label>
@@ -465,4 +465,5 @@ render();initDb();new MutationObserver(()=>{const b=document.querySelector("#ov 
 <script src="agents.js"></script>
 <script src="lib/imagetracer.js"></script>
 <script src="van.js"></script>
-<script src="ops.js"></script></body></html>
+<script src="ops.js"></script>
+<script src="ops2.js"></script></body></html>
