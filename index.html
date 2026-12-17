@@ -462,4 +462,6 @@ $("#tabs").innerHTML=[["todo","To-do"],["orders","Orders ("+active().length+")"]
 try{$("#v").innerHTML=tab==="todo"?viewToday():tab==="orders"?viewOrders():tab==="new"?viewNew():tab==="leads"?viewLeads():tab==="gar"?viewGar():tab==="plan"?viewPlan():tab==="inv"?viewInv():tab==="req"?viewReq():viewSet();if(tab==="new"){pv();sh()}}catch(e){$("#v").innerHTML='<div class="card" style="color:var(--rd)">This screen hit a problem: '+esc(e.message)+'. Please send me this message.</div>'}}
 render();initDb();new MutationObserver(()=>{const b=document.querySelector("#ov .np");if(b&&!b.querySelector(".sv")){const x=document.createElement("button");x.className="sv";x.textContent="Save as file";x.onclick=saveOv;b.appendChild(x)}}).observe(document.querySelector("#ov"),{childList:true});
 </script>
-<script src="agents.js"></script></body></html>
+<script src="agents.js"></script>
+<script src="lib/imagetracer.js"></script>
+<script src="van.js"></script></body></html>

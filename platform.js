@@ -92,3 +92,28 @@ function bkRestore(f) {
   };
   r.readAsText(f);
 }
+
+// First open: load the saved Designer Stitch data (encrypted on the website) with the unlock code.
+async function dsUnlock() {
+  const inp = document.getElementById("ul_c"), m = document.getElementById("ul_m"), code = (inp.value || "").trim().toUpperCase();
+  if (!code) return;
+  m.textContent = "Opening…";
+  try {
+    const r = await fetch("data.enc.json", { cache: "no-store" }); const e = await r.json();
+    const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+    const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]);
+    const k = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b(e.salt), iterations: e.it, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b(e.iv) }, k, b(e.ct));
+    const x = JSON.parse(new TextDecoder().decode(pt));
+    S = x; fix(); S.seeded = 1; save(); document.getElementById("ul").remove(); tab = "todo"; render();
+  } catch (err) { m.textContent = err && err.name === "OperationError" ? "Wrong code. Check it and try again." : "Could not load: " + (err.message || err); }
+}
+function dsSkip() { S.seeded = 1; save(); document.getElementById("ul").remove(); }
+addEventListener("load", () => setTimeout(async () => {
+  if (typeof S === "undefined" || S.seeded || (S.orders && S.orders.length)) return;
+  try { const h = await fetch("data.enc.json", { method: "HEAD", cache: "no-store" }); if (!h.ok) return; } catch (e) { return; }
+  const d = document.createElement("div"); d.id = "ul";
+  d.style.cssText = "position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;align-items:center;justify-content:center;padding:20px";
+  d.innerHTML = `<div class="card" style="max-width:420px;width:100%"><b style="font-size:18px">Welcome to Designer Stitch Planner</b><div class="mu" style="margin:6px 0 10px">Enter your unlock code to load all your orders, styles and photos onto this phone.</div><input id="ul_c" placeholder="DS-XXXX-XXXX" autocapitalize="characters" autocomplete="off" style="font-size:18px;letter-spacing:1px" onkeydown="if(event.key==='Enter')dsUnlock()"><button class="pri" style="width:100%;margin-top:10px" onclick="dsUnlock()">Load my data</button><div id="ul_m" class="mu" style="margin-top:8px"></div><button style="width:100%;margin-top:14px" onclick="dsSkip()">Start empty instead</button></div>`;
+  document.body.appendChild(d);
+}, 1500));
