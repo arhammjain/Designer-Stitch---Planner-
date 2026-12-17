@@ -41,7 +41,7 @@ label.ck{display:flex;gap:8px;align-items:center;color:var(--tx);font-size:14px}
 table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid var(--bd);padding:5px;text-align:left;vertical-align:top}
 .sc{overflow-x:auto}
 @media print{body>*:not(#ov){display:none!important}#ov{position:static;padding:0}.np{display:none!important}}
-</style></head><body>
+</style><link rel="stylesheet" href="ui.css"></head><body>
 <div class="w"><h1>Designer Stitch Planner</h1><div class="mu" id="today"></div><div class="mu" id="sync"></div>
 <div class="tabs" id="tabs"></div><div id="v"></div></div>
 <div id="ov" hidden></div>
@@ -464,4 +464,5 @@ render();initDb();new MutationObserver(()=>{const b=document.querySelector("#ov 
 </script>
 <script src="agents.js"></script>
 <script src="lib/imagetracer.js"></script>
-<script src="van.js"></script></body></html>
+<script src="van.js"></script>
+<script src="ops.js"></script></body></html>

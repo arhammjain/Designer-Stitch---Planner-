@@ -249,7 +249,7 @@ function dForm(o) {
   <div style="overflow-x:auto;margin-top:6px"><table><tr><th></th>${z.map(s => `<th>${s}</th>`).join("")}</tr>
   <tr><td>Cut</td>${z.map(s => `<td style="padding:2px">${o.cut && o.cut[s] !== undefined && o.cut[s] !== "" ? esc(o.cut[s]) : `<input id="cq_${o.id}_${s}" style="width:52px;margin:0;padding:4px" inputmode="numeric" placeholder="${pq[s] || ""}">`}</td>`).join("")}</tr>
   <tr><td>Dispatch now</td>${z.map(s => `<td style="padding:2px"><input id="dq_${o.id}_${s}" style="width:52px;margin:0;padding:4px" inputmode="numeric"></td>`).join("")}</tr></table></div>
-  <div class="g2"><label>Date<input id="dd_${o.id}" type="date" value="${today()}"></label><label>Challan no.<input id="dc_${o.id}"></label><label>Courier / transport<input id="dk_${o.id}"></label><label>Tracking / LR no.<input id="dt_${o.id}"></label></div>
+  <div class="g2"><label>Date<input id="dd_${o.id}" type="date" value="${today()}"></label><label>Challan no.<input id="dc_${o.id}" placeholder="blank = auto DC-no."></label><label>Courier / transport<input id="dk_${o.id}"></label><label>Tracking / LR no.<input id="dt_${o.id}"></label></div>
   <label>Note (reason if counts do not match)<input id="dn_${o.id}"></label>
   <label class="ck"><input type="checkbox" id="df_${o.id}" checked> This completes the order (last dispatch)</label>
   <button class="pri" style="margin-top:8px;width:100%" onclick="dSave('${o.id}')">Save dispatch</button></div>`;

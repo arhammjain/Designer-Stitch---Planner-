@@ -103,10 +103,13 @@ async function vRun(opts) {
     }
     // merge near-identical inks
     let pal = []; best.c.forEach(c => { if (!pal.some(p => d2(p, c) < 49)) pal.push(c); });
+    const G = bg || [100, 0, 0], seg = (p, P) => { const v = [P[0] - G[0], P[1] - G[1], P[2] - G[2]], L2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2] || 1; let t = ((p[0] - G[0]) * v[0] + (p[1] - G[1]) * v[1] + (p[2] - G[2]) * v[2]) / L2; t = Math.max(0, Math.min(1, t)); return [t, d2(p, [G[0] + v[0] * t, G[1] + v[1] * t, G[2] + v[2] * t])]; };
+    if (opts.lpi) pal = pal.filter(c => !pal.some(P => P !== c && d2(P, G) > d2(c, G) && (([t, e]) => t > 0.08 && t < 0.92 && e < 225)(seg(c, P))));
     // Assign every pixel to its nearest ink
     say(`Splitting into ${pal.length} colours…`); await tick();
     let lbl = new Int16Array(N).fill(-1);
-    for (let i = 0; i < N; i++) if (fg[i]) { const p = [lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2]]; let bi = 0, bd = 1e9; for (let j = 0; j < pal.length; j++) { const v = d2(p, pal[j]); if (v < bd) { bd = v; bi = j; } } lbl[i] = bi; }
+    const cov = opts.lpi ? new Float32Array(N) : null;
+    for (let i = 0; i < N; i++) if (fg[i]) { const p = [lab[i * 3], lab[i * 3 + 1], lab[i * 3 + 2]]; let bi = 0, bd = 1e9, bt = 1; for (let j = 0; j < pal.length; j++) { if (cov) { const [t, v] = seg(p, pal[j]); if (v < bd) { bd = v; bi = j; bt = t; } } else { const v = d2(p, pal[j]); if (v < bd) { bd = v; bi = j; } } } lbl[i] = bi; if (cov) { cov[i] = bt; if (bt < 0.06) lbl[i] = -1; } }
     // Clean specks: majority filter
     const out = new Int16Array(lbl);
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
@@ -115,10 +118,16 @@ async function vRun(opts) {
       if (bn >= 5) out[i] = +bk;
     }
     lbl = out;
+    if (cov) { // keep dots only where there is real shading; anti-aliased edges of solid shapes snap to solid or empty
+      const tn0 = new Uint8Array(N); for (let i = 0; i < N; i++) tn0[i] = lbl[i] >= 0 && cov[i] < 0.93 ? 1 : 0;
+      const I = new Uint32Array((W + 1) * (H + 1)); for (let y = 0; y < H; y++) { let r = 0; for (let x = 0; x < W; x++) { r += tn0[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + r; } }
+      const R = 3; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!tn0[i]) continue; const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), x1 = Math.min(W, x + R + 1), y1 = Math.min(H, y + R + 1); const n = I[y1 * (W + 1) + x1] - I[y0 * (W + 1) + x1] - I[y1 * (W + 1) + x0] + I[y0 * (W + 1) + x0]; if (n < 0.5 * (x1 - x0) * (y1 - y0)) { if (cov[i] >= 0.5) cov[i] = 1; else lbl[i] = -1; } }
+    }
     // Average real RGB of each ink; drop inks that cover almost nothing
-    const acc = pal.map(() => [0, 0, 0, 0]);
-    for (let i = 0; i < N; i++) if (lbl[i] >= 0) { const a = acc[lbl[i]]; a[0] += px[i * 4]; a[1] += px[i * 4 + 1]; a[2] += px[i * 4 + 2]; a[3]++; }
-    let inks = acc.map((a, j) => ({ j, rgb: a[3] ? [a[0] / a[3], a[1] / a[3], a[2] / a[3]] : [0, 0, 0], n: a[3] })).filter(x => x.n > N * 0.0004);
+    const acc = pal.map(() => [0, 0, 0, 0, 0]);
+    for (let i = 0; i < N; i++) if (lbl[i] >= 0) { const a = acc[lbl[i]]; a[4]++; if (cov && cov[i] < 0.9) continue; a[0] += px[i * 4]; a[1] += px[i * 4 + 1]; a[2] += px[i * 4 + 2]; a[3]++; }
+    const lab2rgb = ([L, A, B]) => { const fy = (L + 16) / 116, fx = fy + A / 500, fz = fy - B / 200, f = t => t ** 3 > 0.008856 ? t ** 3 : (t - 16 / 116) / 7.787, X = 0.95047 * f(fx), Y = f(fy), Z = 1.08883 * f(fz), g = c => 255 * Math.max(0, Math.min(1, c > 0.0031308 ? 1.055 * c ** (1 / 2.4) - 0.055 : 12.92 * c)); return [g(3.2406 * X - 1.5372 * Y - 0.4986 * Z), g(-0.9689 * X + 1.8758 * Y + 0.0415 * Z), g(0.0557 * X - 0.204 * Y + 1.057 * Z)]; };
+    let inks = acc.map((a, j) => ({ j, rgb: a[3] ? [a[0] / a[3], a[1] / a[3], a[2] / a[3]] : lab2rgb(pal[j]), n: a[4] })).filter(x => x.n > N * 0.0004);
     // Print order: light to dark (black last)
     inks.forEach(x => x.L = rgb2lab(...x.rgb)[0]);
     inks.sort((a, b) => b.L - a.L);
@@ -133,19 +142,39 @@ async function vRun(opts) {
       let d = ""; lay.forEach((p, k) => { if (!p.isholepath) { const s = ImageTracer.svgpathstring(td, 0, k, ImageTracer.checkoptions(o)); const m = s.match(/ d="([^"]*)"/); if (m) d += m[1]; } });
       return d;
     };
+    const SOLID = 0.93, cellPx = opts.lpi ? (2.54 / opts.lpi) / ((+J.wcm || 30) / W) : 0;
+    const dots = (cf, ang) => {
+      if (!cov) return "";
+      const a = ang * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), n = Math.ceil(Math.hypot(W, H) / cellPx / 2) + 1, q = cellPx / 4, out = [];
+      for (let u = -n; u <= n; u++) for (let v = -n; v <= n; v++) {
+        const x = W / 2 + (u * ca - v * sa) * cellPx, y = H / 2 + (u * sa + v * ca) * cellPx;
+        if (x < 0 || y < 0 || x >= W || y >= H) continue;
+        if (cf(Math.round(y) * W + Math.round(x)) >= SOLID) continue; // solid area already on the film
+        let s = 0, c = 0;
+        for (const dx of [-q, 0, q]) for (const dy of [-q, 0, q]) { const xx = Math.round(x + dx), yy = Math.round(y + dy); if (xx >= 0 && yy >= 0 && xx < W && yy < H) { s += cf(yy * W + xx); c++; } }
+        const m = c ? s / c : 0; if (m < 0.06) continue;
+        const r = +(cellPx * Math.min(0.62, Math.sqrt(m / Math.PI))).toFixed(2);
+        out.push(`M${(x - r).toFixed(2)} ${y.toFixed(2)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`);
+      }
+      return out.join("");
+    };
+    const ANG = [22.5, 52.5, 82.5, 7.5, 37.5, 67.5];
     const screens = [];
     if (opts.under) {
       // white underbase: everything that prints, shrunk 1 px so it hides under the colours
       const u = new Uint8Array(N); for (let i = 0; i < N; i++) u[i] = lbl[i] >= 0 && !isWhiteInk(i) ? 1 : 0;
       const ch = new Uint8Array(N); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; ch[i] = u[i] && u[i - 1] && u[i + 1] && u[i - W] && u[i + W] ? 1 : 0; }
-      screens.push({ name: "White underbase", rgb: [255, 255, 255], under: true, d: await trace(i => ch[i] || (lbl[i] >= 0 && isWhiteInk(i)), "white underbase") });
+      const uc = i => lbl[i] < 0 ? 0 : cov ? cov[i] : 1;
+      screens.push({ name: "White underbase", rgb: [255, 255, 255], under: true, d: await trace(i => (ch[i] || (lbl[i] >= 0 && isWhiteInk(i))) && (!cov || cov[i] >= SOLID), "white underbase"), dots: dots(uc, 22.5) });
       function isWhiteInk(i) { const x = inks.find(z => z.j === lbl[i]); return x && x.L > 92; }
     }
     for (const x of inks) {
       if (opts.under && x.L > 92) continue; // white ink is already printed by the underbase screen
-      screens.push({ name: nameOf(x.rgb), rgb: x.rgb, d: await trace(i => lbl[i] === x.j, nameOf(x.rgb)) });
+      const cf = i => lbl[i] === x.j ? (cov ? cov[i] : 1) : 0, sc = { name: nameOf(x.rgb), rgb: x.rgb, d: await trace(i => cf(i) >= (cov ? SOLID : 0.5), nameOf(x.rgb)) };
+      if (cov) { say(`Halftone dots: ${sc.name}…`); await tick(); sc.dots = dots(cf, ANG[screens.length % ANG.length]); sc.ang = ANG[screens.length % ANG.length]; }
+      screens.push(sc);
     }
-    screens.forEach((s, i) => { s.hex = hex(s.rgb); s.mesh = s.under ? "110–156" : (opts.detail === "high" ? "200–230" : "156–180"); s.no = i + 1; });
+    screens.forEach((s, i) => { s.hex = hex(s.rgb); s.mesh = s.dots ? `${Math.round(opts.lpi * 3.5 / 10) * 10}–${Math.round(opts.lpi * 4.5 / 10) * 10}` : s.under ? "110–156" : (opts.detail === "high" ? "200–230" : "156–180"); s.no = i + 1; if (s.dots) s.ht = `${opts.lpi} LPI @ ${s.ang || 22.5}°`; });
     J.W = W; J.H = H; J.screens = screens; J.ran = opts;
     say(`Done: ${screens.length} screen${screens.length > 1 ? "s" : ""}. Check the proof, rename colours if needed, then download.`);
     vLog(J);
@@ -159,21 +188,21 @@ function filmSVG(J, s, n) {
   const w = +J.wcm, h = +(J.wcm * J.H / J.W).toFixed(2), k = w / J.W, Wt = w + 2 * MARGIN, Ht = h + 2 * MARGIN + 1;
   const reg = (x, y) => `<g stroke="#000" stroke-width="0.03" fill="none"><circle cx="${x}" cy="${y}" r="0.35"/><path d="M${x - 0.6} ${y}H${x + 0.6}M${x} ${y - 0.6}V${y + 0.6}"/></g>`;
   const marks = [[MARGIN / 2, MARGIN / 2], [Wt - MARGIN / 2, MARGIN / 2], [MARGIN / 2, Ht - MARGIN / 2], [Wt - MARGIN / 2, Ht - MARGIN / 2], [Wt / 2, MARGIN / 2]].map(p => reg(...p)).join("");
-  const label = `${J.name || "Artwork"}${J.order ? " · " + J.order : ""} · Screen ${s.no} of ${n}: ${s.name} ${s.hex.toUpperCase()} · ${w} × ${h} cm · mesh ${s.mesh}`;
+  const label = `${J.name || "Artwork"}${J.order ? " · " + J.order : ""} · Screen ${s.no} of ${n}: ${s.name} ${s.hex.toUpperCase()} · ${w} × ${h} cm · mesh ${s.mesh}${s.ht ? " · halftone " + s.ht : ""}`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${Wt}cm" height="${Ht}cm" viewBox="0 0 ${Wt} ${Ht}">
 <title>${esc(label)}</title>
 <rect width="${Wt}" height="${Ht}" fill="#fff"/>
 ${marks}
 <text x="${MARGIN}" y="${Ht - 0.45}" font-family="Arial" font-size="0.38" fill="#000">${esc(label)}</text>
-<g transform="translate(${MARGIN} ${MARGIN + 0.5}) scale(${k})"><path fill="#000" d="${s.d}"/></g>
+<g transform="translate(${MARGIN} ${MARGIN + 0.5}) scale(${k})"><path fill="#000" d="${s.d}${s.dots || ""}"/></g>
 </svg>`;
 }
 function proofSVG(J) {
   const w = +J.wcm, h = +(J.wcm * J.H / J.W).toFixed(2), k = w / J.W, top = 3.2, left = 3, Wt = w + left + 1, Ht = h + top + 1;
   const sc = J.screens.filter(s => !s.under), cw = Math.min(2.4, (w - 4) / Math.max(1, sc.length));
   const chips = sc.map((s, i) => `<rect x="${left + i * cw}" y="0.6" width="${cw - 0.08}" height="1" fill="${s.hex}" stroke="#999" stroke-width="0.02"/><text x="${left + i * cw}" y="2.15" font-family="Arial" font-size="0.32">${s.no}. ${esc(s.name)}</text>`).join("");
-  const art = J.screens.map(s => `<path fill="${s.under ? J.garment : s.hex}" d="${s.d}"/>`).join("");
+  const art = J.screens.map(s => `<path fill="${s.under ? J.garment : s.hex}" d="${s.d}${s.dots || ""}"/>`).join("");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${Wt}cm" height="${Ht}cm" viewBox="0 0 ${Wt} ${Ht}">
 <rect width="${Wt}" height="${Ht}" fill="#fff"/>
@@ -211,7 +240,7 @@ function vZip() {
 function readme(J) {
   return `${J.name || "Artwork"}${J.order ? " – " + J.order : ""}\nPrint size: ${J.wcm} × ${(J.wcm * J.H / J.W).toFixed(2)} cm · Garment colour ${J.garment}\n\nSCREENS IN PRINT ORDER\n` +
     J.screens.map(s => `${s.no}. ${s.name} ${s.hex.toUpperCase()} – mesh ${s.mesh}${s.under ? " – FLASH after this screen" : ""}`).join("\n") +
-    `\n\nFILES\n00-proof.svg = colour proof with chips and size (send to buyer / keep with the job order)\n01… = film positives, solid black on white, one per screen, same size and same registration marks on every film.\n\nOPENING SCREENS\n- Print each film at 100% (no "fit to page") on transparent film, toner as dark as possible.\n- Expose emulsion side to the film, right-reading. Line up the crosshairs on every screen before the run.\n- Underbase and light colours first, darkest and black last. Flash-cure the white underbase before the colours.\n- Mesh: 110–156 for white / underbase, 156–180 for solid colours, 200–230 for fine lines and detail.\n- Open all .svg files in Illustrator or CorelDRAW – they are vectors and can be scaled or edited.`;
+    `\n\nFILES\n00-proof.svg = colour proof with chips and size (send to buyer / keep with the job order)\n01… = film positives, solid black on white, one per screen, same size and same registration marks on every film.\n\nOPENING SCREENS\n- Print each film at 100% (no "fit to page") on transparent film, toner as dark as possible.\n- Expose emulsion side to the film, right-reading. Line up the crosshairs on every screen before the run.\n- Underbase and light colours first, darkest and black last. Flash-cure the white underbase before the colours.\n- Halftone films: print at 100% with no extra screening in the printer/RIP – the dots are already in the file. Expose a little shorter than solids so small dots hold.\n- Mesh: 110–156 for white / underbase, 156–180 for solid colours, 200–230 for fine lines and detail.\n- Open all .svg files in Illustrator or CorelDRAW – they are vectors and can be scaled or edited.`;
 }
 function vPrint() {
   const J = VN.job, n = J.screens.length;
@@ -233,15 +262,16 @@ function vLog(J) {
 // ---------- screen ----------
 async function vFile(f) {
   if (!f) return;
-  const g = i => (document.getElementById(i) || {}).value;
-  VN.job = { id: String(Date.now()), name: g("vn_n") || f.name.replace(/\.[^.]+$/, ""), order: g("vn_o") || "", wcm: +g("vn_w") || 30, garment: g("vn_g") || "#ffffff", showGarment: true, file: f.name };
+  const g = i => (document.getElementById(i) || {}).value, opts = vOpts();
+  VN.job = { id: String(Date.now()), name: g("vn_n") || f.name.replace(/\.[^.]+$/, ""), order: g("vn_o") || "", wcm: +g("vn_w") || 30, garment: g("vn_g") || "#ffffff", showGarment: true, file: f.name, ran: opts };
+  if (g("vn_u") === "auto") opts.under = rgb2lab(...unhex(VN.job.garment))[0] < 55;
   VN.msg = "Opening " + f.name + "…"; VN.busy = true; render();
   try { VN.job.src = await vLoad(f); } catch (e) { VN.busy = false; VN.msg = "Could not open the file: " + e.message; VN.job = null; render(); return; }
-  vRun(vOpts());
+  vRun(opts);
 }
 function vOpts() {
   const g = i => document.getElementById(i), J = VN.job || {}, gl = rgb2lab(...unhex(J.garment || "#ffffff"))[0];
-  return { k: +(g("vn_k") || {}).value || 0, detail: (g("vn_d") || {}).value || "normal", dropBg: g("vn_bg") ? g("vn_bg").checked : true, bgTol: 14, under: g("vn_u") ? (g("vn_u").value === "auto" ? gl < 55 : g("vn_u").value === "yes") : gl < 55 };
+  return { k: +(g("vn_k") || {}).value || 0, detail: (g("vn_d") || {}).value || "normal", dropBg: g("vn_bg") ? g("vn_bg").checked : true, bgTol: 14, lpi: +(g("vn_h") || {}).value || 0, under: g("vn_u") ? (g("vn_u").value === "auto" ? gl < 55 : g("vn_u").value === "yes") : gl < 55 };
 }
 function vSet(k, v) { if (!VN.job) return; VN.job[k] = v; render(); }
 function vScr(i, k, v) { const s = VN.job.screens[i]; if (k === "hex") { s.hex = v; s.rgb = unhex(v); } else s[k] = v; vLog(VN.job); render(); }
@@ -256,6 +286,7 @@ function deskVan() {
   <label>Number of colours<select id="vn_k">${["Auto", 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(n => `<option value="${n === "Auto" ? 0 : n}" ${J && J.ran && J.ran.k === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>
   <label>Detail<select id="vn_d"><option value="normal">Normal</option><option value="high" ${J && J.ran && J.ran.detail === "high" ? "selected" : ""}>Fine lines (slower)</option><option value="low" ${J && J.ran && J.ran.detail === "low" ? "selected" : ""}>Bold / fast</option></select></label>
   <label>White underbase<select id="vn_u"><option value="auto">Auto (dark garment = yes)</option><option value="yes">Yes</option><option value="no">No</option></select></label></div>
+  <label>Soft shading / gradients<select id="vn_h"><option value="0">Solid colours only</option>${[35, 45, 55, 65].map(l => `<option value="${l}" ${J && J.ran && J.ran.lpi === l ? "selected" : ""}>Halftone dots – ${l} LPI${l === 45 ? " (most tees)" : l === 35 ? " (bold, easy to print)" : l === 65 ? " (fine, needs 230 mesh)" : ""}</option>`).join("")}</select></label>
   <label class="ck"><input type="checkbox" id="vn_bg" checked> Remove background (paper / garment colour around the art)</label>
   <label style="margin-top:10px"><span class="pri" style="display:block;text-align:center;padding:12px;border-radius:8px;background:var(--ac);color:#fff;font-size:15px">${VN.busy ? "Van is working…" : "Choose artwork file"}</span><input type="file" accept="image/*,application/pdf,.pdf" style="display:none" ${VN.busy ? "disabled" : ""} onchange="vFile(this.files[0])"></label>
   <div id="vn_msg" class="mu" style="margin-top:8px">${esc(VN.msg)}</div>${J && J.src && !VN.busy ? `<button style="margin-top:6px" onclick="vRun(vOpts())">Run again with these settings</button>` : ""}</div>`;
@@ -267,7 +298,7 @@ function deskVan() {
     h += `<div class="card"><b>Screens in print order</b><div class="mu">Rename a colour, fix its shade, change the order or delete a screen you do not want.</div>` +
       J.screens.map((s, i) => `<div class="st"><img style="width:56px;height:56px;object-fit:contain;background:#fff;border:1px solid var(--bd);border-radius:6px" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(filmSVG(J, s, n))}"><div style="flex:1"><div style="display:flex;gap:6px;align-items:center"><b>${s.no}.</b><input value="${esc(s.name)}" onchange="vScr(${i},'name',this.value)" style="margin:0"><input type="color" value="${s.hex}" onchange="vScr(${i},'hex',this.value)" style="width:44px;padding:2px;margin:0"></div><small>${s.under ? "Underbase – flash after this screen · " : ""}mesh ${s.mesh}</small><div class="btns" style="margin-top:4px"><button onclick="vMove(${i},-1)">Up</button><button onclick="vMove(${i},1)">Down</button><button onclick="dsDownload('${slug(J.name)}-${String(s.no).padStart(2, "0")}-${slug(s.name)}.svg',filmSVG(VN.job,VN.job.screens[${i}],${n}),'image/svg+xml')">Film</button><button class="dg" onclick="vDel(${i})">Delete</button></div></div></div>`).join("") + `</div>`;
   }
-  h += `<div class="card"><b>How Van separates</b><div class="mu" style="line-height:1.6">1. Removes the background and finds the ink colours (or uses the number you set).<br>2. Every pixel goes to its nearest ink; specks are cleaned.<br>3. Each ink is traced into vector shapes – one black-on-white film per screen, same size, crosshair registration marks on every film.<br>4. Dark garment: a white underbase is added first (shrunk slightly so it hides under the colours) – flash it before the colours.<br>5. Print order: underbase, light to dark, black last. Mesh guide: 110–156 underbase, 156–180 solids, 200–230 fine detail.<br>Soft watercolour shading comes out as solid areas for now; halftone dots for shading can be added next.</div></div>`;
+  h += `<div class="card"><b>How Van separates</b><div class="mu" style="line-height:1.6">1. Removes the background and finds the ink colours (or uses the number you set).<br>2. Every pixel goes to its nearest ink; specks are cleaned.<br>3. Each ink is traced into vector shapes – one black-on-white film per screen, same size, crosshair registration marks on every film.<br>4. Dark garment: a white underbase is added first (shrunk slightly so it hides under the colours) – flash it before the colours.<br>5. Print order: underbase, light to dark, black last. Mesh guide: 110–156 underbase, 156–180 solids, 200–230 fine detail.<br>6. Halftones: choose an LPI under "Soft shading" and every gradient, glow or watercolour area becomes round dots – bigger dots where the colour is strong, smaller where it fades. Solid areas stay solid. Each colour gets its own dot angle (22.5°, 52.5°…) to avoid moiré. Mesh ≈ LPI × 3.5 to 4.5 (45 LPI → 160–200 mesh). Use 35–45 LPI for cotton tees, 55–65 only on smooth fabric and fine mesh.</div></div>`;
   const L = S.van || [];
   if (L.length) h += `<div class="card"><b>Past separations</b>` + L.slice(0, 20).map(r => `<div class="st">${r.thumb ? `<img src="${r.thumb}" style="width:56px;height:56px;object-fit:contain;background:#fff;border-radius:6px">` : ""}<div style="flex:1"><b>${esc(r.name)}</b> ${esc(r.order || "")}<small>${fmt(parse(r.done))} · ${r.wcm} cm · ${r.colors.length} screens</small><div>${r.colors.map(c => `<span class="chip" style="background:${c.h};color:${rgb2lab(...unhex(c.h))[0] > 60 ? "#000" : "#fff"};border:1px solid #9994">${esc(c.n)}</span>`).join("")}</div></div></div>`).join("") + `</div>`;
   return h;
