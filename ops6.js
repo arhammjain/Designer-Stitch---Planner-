@@ -1,4 +1,4 @@
-// Round 7: PI with many SKUs; bank details typed on the PI screen or loaded from a private import link (#co=…),
+// Round 7: PI with many Articles; bank details typed on the PI screen or loaded from a private import link (#co=…),
 // so they never need to sit on the public website.
 
 // ---------- private import link: https://…/#co=<base64 JSON> ----------
@@ -9,7 +9,7 @@ const _fix6 = fix;
 fix = function () { _fix6(); if (coPending && S.orders && S.orders.length) coApply(); };
 setTimeout(() => { if (coPending && S.orders && S.orders.length) coApply(); }, 3500);
 
-// ---------- SKUs ----------
+// ---------- Articles ----------
 function piSkus(p) {
   if (!p.skus || !p.skus.length) { p.skus = [{ design: p.design || "", fabric: p.fabric || "", colour: p.colour || "", fit: p.fit || "", ratio: p.ratio || "", sizes: p.sizes || "", hsn: p.hsn || "6109" }]; (p.lines || []).forEach(l => { if (l.k === undefined) l.k = 0; }); }
   return p.skus;
@@ -46,21 +46,21 @@ viewPI = function () {
   <div class="g2"><label>Client name<input list="pi_cl" value="${esc(p.client)}" onchange="piD.client=this.value;const k=cli(this.value);if(!piD.state)piD.state=k.state;if(!piD.addr)piD.addr=k.addr;render()"><datalist id="pi_cl">${clientList().concat((S.leads || []).map(l => l.n)).map(c => `<option value="${esc(c)}">`).join("")}</datalist></label>${f("brand", "Brand name")}${f("drop", "Client's drop / sampling no.")}${f("oref", "Buyer's order no. & date")}${f("ref", "Other reference")}${f("d", "PI date", "date")}${f("state", "State of delivery", "text", "Delhi, Maharashtra…")}${f("country", "Country of delivery")}</div>
   <label>Kind<select onchange="piSet('kind',this.value)"><option value="sample" ${p.kind === "sample" ? "selected" : ""}>Sampling (100% advance)</option><option value="production" ${p.kind === "production" ? "selected" : ""}>Production (50 / 30 / 20)</option></select></label></div>
   ${ks.map((k, n) => { const L = p.lines.map((l, i) => ({ l, i })).filter(z => (z.l.k || 0) === n), sub = x.L.filter(l => (l.k || 0) === n).reduce((a, l) => a + l.tot, 0);
-    return `<div class="card" style="border-left:4px solid var(--ac)"><div class="top" style="cursor:default"><b>SKU ${n + 1}${k.design ? " – " + esc(k.design) : ""}</b><span>${inr(sub)} ${ks.length > 1 ? `<button style="padding:3px 9px" onclick="skuDel(${n})">×</button>` : ""}</span></div>
-    <div class="g2">${sf(n, "design", "Design name", "Not My Circus Hoodie")}${sf(n, "fabric", "Fabric (type, GSM)", "Cotton fleece 380 GSM")}${sf(n, "colour", "Colour", "Black")}${sf(n, "fit", "Size / fit", "Oversized")}${sf(n, "ratio", "Cutting ratio", "S:M:L:XL = 1:2:2:1")}${sf(n, "hsn", "HSN code", "6110")}</div>${sf(n, "sizes", "Size-wise quantity", "S-17, M-33, L-33, XL-17")}
+    return `<div class="card" style="border-left:4px solid var(--ac)"><div class="top" style="cursor:default"><b>Article ${n + 1}${k.design ? " – " + esc(k.design) : ""}</b><span>${inr(sub)} ${ks.length > 1 ? `<button style="padding:3px 9px" onclick="skuDel(${n})">×</button>` : ""}</span></div>
+    <div class="g2">${sf(n, "design", "Design name", "Not My Circus Hoodie")}${sf(n, "fabric", "Fabric (type, GSM)", "Cotton fleece 380 GSM")}${sf(n, "colour", "Colour", "Black")}${sf(n, "fit", "Size / fit", "Oversized")}${sf(n, "ratio", "Cutting ratio", "S:M:L:XL = 1:2:2:1")}${sf(n, "hsn", "HSN code", "6110")}</div>${sf(n, "sizes", "Size-wise quantity", "S-17, M-33, L-33, XL-17")}${artDetails(n)}
     ${L.map(({ l, i }) => `<div class="st" style="flex-wrap:wrap"><input style="flex:1 1 100%" value="${esc(l.t)}" placeholder="Line description" onchange="lnSet(${i},'t',this.value)"><label style="flex:1">Qty<input type="number" value="${l.q}" onchange="lnSet(${i},'q',this.value)"></label><label style="flex:1">Price ₹<input type="number" value="${l.p}" onchange="lnSet(${i},'p',this.value)"></label><label style="flex:1">GST %<input type="number" value="${l.g}" onchange="lnSet(${i},'g',this.value)"></label><button style="align-self:end" onclick="lnDel(${i})">×</button></div>`).join("")}
     <div class="btns"><button onclick="lnAdd(${n})">+ Line</button></div></div>`; }).join("")}
-  <div class="card"><div class="btns" style="margin:0"><button class="pri" onclick="skuAdd()">➕ Add another SKU</button></div>
-  <label>…or add a SKU from an order<select onchange="skuFromOrder(this.value)"><option value="">– pick an order –</option>${ords.slice(0, 80).map(o => `<option value="${o.id}">${esc(o.no)} · ${esc(o.buyer)} · ${esc(o.style || "")} ${esc(o.colour || "")}</option>`).join("")}</select></label></div>
+  <div class="card"><div class="btns" style="margin:0"><button class="pri" onclick="skuAdd()">➕ Add another article</button></div>
+  <label>…or add an article from an order<select onchange="skuFromOrder(this.value)"><option value="">– pick an order –</option>${ords.slice(0, 80).map(o => `<option value="${o.id}">${esc(o.no)} · ${esc(o.buyer)} · ${esc(o.style || "")} ${esc(o.colour || "")}</option>`).join("")}</select></label></div>
   <div class="card"><div class="g2">${f("adv", "Advance received ₹", "number")}${f("outst", "Outstanding ₹ (old dues)", "number")}</div>
   <label>Shipping address<textarea onchange="piD.addr=this.value">${esc(p.addr || "")}</textarea></label>
-  <div style="font-size:20px;margin-top:10px">${ks.length} SKU${ks.length > 1 ? "s" : ""} · Grand total: <b id="pi_tot">${inr(x.grand)}</b></div>
+  <div style="font-size:20px;margin-top:10px">${ks.length} Article${ks.length > 1 ? "s" : ""} · Grand total: <b id="pi_tot">${inr(x.grand)}</b></div>
   <div class="btns"><button class="pri" onclick="piSave()">💾 Save + view PDF</button>${p.no ? `<a class="btn" target="_blank" href="${piWa(p.id)}" onclick="piSave(false)">💬 Send on WhatsApp</a>` : ""}</div></div>`;
 };
 // list screen: bank warning
 const _vpi6b = viewPI;
 viewPI = function () { const h = _vpi6b(); return !piD && !co().bank ? `<div class="card" style="background:var(--aml)">🏦 Bank details are not on this phone yet – open any PI (or New PI) to add them.</div>` + h : h; };
-// PI from an order or a lead starts with one SKU filled in
+// PI from an order or a lead starts with one Article filled in
 const _pfo6 = piFromOrder;
 piFromOrder = function (id) { _pfo6(id); piD.skus = null; piSkus(piD); render(); };
 render();
