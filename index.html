@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Designer Stitch Planner</title>
 <meta name="theme-color" content="#1a4fa0">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -396,7 +396,7 @@ function viewPlan(){const a=active(),p=plan(a);let h=`<div class="tabs">${Object
 const q=a.map(o=>{const st=stagesOf(o),r=p[o.id];const k=pdp==="smp"?((o.kind==="sample"||st[o.done]==="pps")?st[o.done]:null):(st.includes(pdp)&&st.indexOf(pdp)>=o.done?pdp:null);if(!k)return null;const x=r.rows[st.indexOf(k)];return x&&x.e?{o,k,x}:null}).filter(Boolean);PQ=q.map(z=>z.o.id);
 return h+(q.length?q.map((z,i)=>`<div class="card"><div class="top" style="cursor:default">${thumb(z.o,44)}<div style="flex:1"><b>${i+1}. ${esc(z.o.no)}</b> ${esc(z.o.buyer)} ${esc(z.o.style)}<br><span class="mu">${z.o.qty} pcs · ${ST[z.k].l} · ${fmt(z.x.s)} – ${fmt(z.x.e)}</span>${z.o.pmod?`<br><b style="color:var(--rd)">PATTERN CHANGE: ${esc(z.o.pmod)}</b>`:""}</div><div style="text-align:right"><small class="mu">days</small><br><input type="number" style="width:56px" value="${z.x.dur}" onchange="setDays('${z.o.id}','${z.k}',this.value)"></div></div><div class="btns"><button onclick="mvP('${z.o.id}',-1)">Up</button><button onclick="mvP('${z.o.id}',1)">Down</button><button onclick="toTop('${z.o.id}')">Top priority</button><button onclick="edit('${z.o.id}')">Edit order</button></div></div>`).join(""):`<div class="card">Nothing queued here.</div>`)}
 async function saveOv(){const d=await claude.use("downloads");if(!d)return;const c=document.querySelector("#ov").cloneNode(true);c.querySelectorAll(".np").forEach(e=>e.remove());const t=((c.querySelector("b,h2,h3")||{}).textContent||"order").trim();
-const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font:13px Arial,sans-serif;margin:12px;color:#000}table{border-collapse:collapse;width:100%}td,th{border:1px solid #666;padding:5px;text-align:left;vertical-align:top}</style></head><body>${c.innerHTML}</body></html>`;
+const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>body{font:13px Arial,sans-serif;margin:12px;color:#000}table{border-collapse:collapse;width:100%}td,th{border:1px solid #666;padding:5px;text-align:left;vertical-align:top}</style></head><body>${c.innerHTML}</body></html>`;
 try{await d.save({filename:"designer-stitch-"+t.replace(/[^A-Za-z0-9]+/g,"-").slice(0,40)+".html",data:html})}catch(e){}}
 function subWork(d,n){d=new Date(d);while(n>0){d.setDate(d.getDate()-1);if(!(S.settings.sunOff&&d.getDay()===0))n--}while(S.settings.sunOff&&d.getDay()===0)d.setDate(d.getDate()-1);return d}
 const clientList=()=>[...new Set([...(S.clients||[]),...S.orders.map(o=>o.buyer),...S.styles.map(s=>s.buyer)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
@@ -467,4 +467,5 @@ render();initDb();new MutationObserver(()=>{const b=document.querySelector("#ov 
 <script src="van.js"></script>
 <script src="ops.js"></script>
 <script src="ops2.js"></script>
-<script src="ops3.js"></script></body></html>
+<script src="ops3.js"></script>
+<script src="ops4.js"></script></body></html>
