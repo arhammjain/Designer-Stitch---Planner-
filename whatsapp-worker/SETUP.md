@@ -14,17 +14,19 @@ Safety: official Meta API only (no WhatsApp Web bots, no ban risk). Your Meta to
 WhatsApp normally lets one number work in either the WhatsApp Business app or the API. Simplest: a new SIM / number just for the API ("Designer Stitch Orders"), keep the current number in the app. If Meta offers "use your existing WhatsApp Business app number" during setup, you can choose that instead.
 
 ## A. Meta (about 20 minutes, on a computer)
-1. business.facebook.com → create a Business portfolio "Designer Stitch" (if you don't have one).
-2. developers.facebook.com → My Apps → Create app → choose the WhatsApp / "Connect with customers through WhatsApp" use case → link the Designer Stitch portfolio.
+Open these in Chrome on a laptop (or Chrome on the phone with ⋮ → Desktop site), logged in to the Facebook account that runs your business page. Links opened inside WhatsApp / Instagram often fail – copy them into Chrome instead.
+
+1. [business.facebook.com](https://business.facebook.com/overview) → create a Business portfolio "Designer Stitch" (if you don't have one).
+2. [developers.facebook.com/apps](https://developers.facebook.com/apps) → My Apps → Create app → choose the WhatsApp / "Connect with customers through WhatsApp" use case → link the Designer Stitch portfolio.
 3. In the app: WhatsApp → API Setup → Add phone number → verify it by SMS/call. Note the **Phone number ID**.
 4. Business settings → Security center → Start verification (GST certificate). Needed for your display name and higher limits.
-5. Business settings → Users → System users → Add (Admin) → Assign assets: your app (full control) and your WhatsApp account (full control) → Generate new token → expiry "Never" → permissions `whatsapp_business_messaging` and `whatsapp_business_management`. Copy the **token** (keep it private).
+5. [Business settings → Users → System users](https://business.facebook.com/settings/system-users) → Add (Admin) → Assign assets: your app (full control) and your WhatsApp account (full control) → Generate new token → expiry "Never" → permissions `whatsapp_business_messaging` and `whatsapp_business_management`. Copy the **token** (keep it private).
 6. App settings → Basic → **App secret** → Show → copy.
-7. WhatsApp Manager → Message templates → Create: category **Utility**, name `order_update`, language English, body:
+7. [WhatsApp Manager](https://business.facebook.com/wa/manage/home/) → Message templates → Create: category **Utility**, name `order_update`, language English, body:
    `Hi {{1}}, update on your order {{2}}: {{3}} – Team Designer Stitch`
 
 ## B. Cloudflare (about 10 minutes)
-1. Sign up free at dash.cloudflare.com.
+1. Sign up free at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
 2. Workers & Pages → Create → Worker → name `ds-whatsapp` → Deploy → Edit code → replace everything with the contents of `worker.js` (this folder) → Deploy.
 3. Storage & Databases → KV → Create namespace `ds-inbox`. Then the worker → Settings → Bindings → Add → KV namespace → variable name `INBOX` → `ds-inbox`.
 4. The worker → Settings → Variables and Secrets → add, type **Secret**:
