@@ -192,7 +192,7 @@ function salSheet(id, m) {
 }
 // karigars: half-month periods, paid on the 20th (1–15) and the 5th (16–end)
 const perOf = d => ym(d) + (+d.slice(8) <= 15 ? "-A" : "-B");
-const perLabel = p => { const m = p.slice(0, 7), a = p.endsWith("A"); return `${a ? "1–15" : "16–" + dim(m)} ${mName(m)} · pay on ${a ? "20 " + mName(m) : "5 " + mName(nextM(m))}`; };
+const perLabel = p => { const m = p.slice(0, 7), a = p.endsWith("A"); return `${a ? "1–15" : "16–" + dim(m)} ${mName(m)} · hisab ${a ? "20" : "5"}, pay ${a ? "25 " + mName(m) : "10 " + mName(nextM(m))}`; };
 const prevPer = p => p.endsWith("B") ? p.slice(0, 7) + "-A" : prevM(p.slice(0, 7)) + "-B";
 function kwAdd() {
   const g = i => document.getElementById(i).value.trim(), pcs = +g("kw_p"), rate = +g("kw_r"); if (!kwEmp || !pcs) { alert("Pick the karigar and enter pieces."); return; }
@@ -216,7 +216,7 @@ function kwSheet(e, p) {
 }
 function viewPeople() {
   const T = [["att", "📅 Attendance"], ["sal", "💵 Salaries"], ["kar", "🧵 Karigars"], ["emp", "👥 Team list"]];
-  let h = `<div class="hero" style="--h1:#862e9c;--h2:#c2255c">${avatar("hr", 46)}<div><b>${esc(tn("hr"))}</b><br><span>Attendance every day · salaries ready on the 5th · karigars paid on the 5th and 20th.</span></div></div><div class="tabs">${T.map(([k, l]) => `<button class="${pplTab === k ? "on" : ""}" onclick="pplTab='${k}';render()">${l}</button>`).join("")}</div>`;
+  let h = `<div class="hero" style="--h1:#862e9c;--h2:#c2255c">${avatar("hr", 46)}<div><b>${esc(tn("hr"))}</b><br><span>Attendance every day · salaries ready on the 5th · karigar hisab on the 20th &amp; 5th, paid on the 25th &amp; 10th.</span></div></div><div class="tabs">${T.map(([k, l]) => `<button class="${pplTab === k ? "on" : ""}" onclick="pplTab='${k}';render()">${l}</button>`).join("")}</div>`;
   if (!(S.emp || []).length && pplTab !== "emp") return h + `<div class="card">👋 Add your team first – staff on monthly salary and karigars paid per piece.<div class="btns"><button class="pri" onclick="pplTab='emp';render()">Add people</button></div></div>`;
   if (pplTab === "emp") {
     h += `<div class="card"><b>Add a person</b><div class="g2"><label>Name<input id="em_n"></label><label>Designation<input id="em_d" placeholder="Helper, Cutting master, Tailor"></label><label>Paid as<select id="em_t"><option value="staff">Monthly salary (attendance)</option><option value="karigar">Karigar – per piece</option></select></label><label>Monthly salary ₹ (staff)<input id="em_s" type="number"></label><label>Phone<input id="em_p" type="tel"></label></div><button class="pri" style="margin-top:8px" onclick="empAdd()">Add</button></div>`;
@@ -381,7 +381,12 @@ extraTasks = function () {
   if (st.length && now.getDay() !== 0 && hr >= 11 && st.some(e => !att(td)[e.id])) t.push([79, `Mark today's attendance (${st.filter(e => !att(td)[e.id]).length} not marked)`, "tab='people';pplTab='att';attDay=null;render()", "hr"]);
   if (st.length && d <= 5) { const m = prevM(ym(td)), un = st.filter(e => !((S.salPay || {})[m + "|" + e.id])); if (un.length) t.push([d >= 4 ? 90 : 74, `Salaries for ${mName(m)} – ${un.length} to pay by the 5th (sheets are ready)`, `tab='people';pplTab='sal';salM='${m}';render()`, "hr"]); }
   const ks = emps("karigar");
-  if (ks.length && ((d >= 16 && d <= 20) || d <= 5)) { const p = d <= 5 ? prevM(ym(td)) + "-B" : ym(td) + "-A", un = ks.filter(k => !((S.kwPay || {})[k.id + "|" + p])); if (un.length) t.push([d === 20 || d === 5 ? 91 : 73, `Karigar payments for ${perLabel(p)} – ${un.length} to pay`, `tab='people';pplTab='kar';kwPer='${p}';render()`, "hr"]); }
+  if (ks.length) { // work 1–15: hisab 20th, pay 25th · work 16–end: hisab 5th, pay 10th
+    const p = d <= 15 ? prevM(ym(td)) + "-B" : ym(td) + "-A", hd = d <= 15 ? 5 : 20, pd = d <= 15 ? 10 : 25;
+    const unH = ks.filter(k => !(S.kwHis || {})[p]), unP = ks.filter(k => !((S.kwPay || {})[k.id + "|" + p]));
+    if (d >= hd && d < pd && !(S.kwHis || {})[p]) t.push([d === hd ? 91 : 86, `Make karigar hisab for ${perLabel(p)} (due ${hd}th) – check every JO, then lock it`, `tab='people';pplTab='kar';kTab='his';kwPer='${p}';render()`, "hr"]);
+    if (d >= hd && unP.length) t.push([d >= pd ? 94 : 70, `Pay karigars for ${perLabel(p)} by the ${pd}th – ${unP.length} to pay`, `tab='people';pplTab='kar';kTab='his';kwPer='${p}';render()`, "hr"]);
+  }
   // sales: stale leads
   (S.leads || []).filter(l => l.st !== "Won" && l.st !== "Lost" && (!(l.log || [])[0] || l.log[0].d <= daysAgo(7)) && l.nx > td).forEach(l => t.push([54, `No follow-up logged with ${l.n} for a week – call and log it`, "tab='leads';ldF='open';render()", "sales"]));
   (S.leads || []).filter(l => l.st === "Lost" && !l.why).forEach(l => t.push([46, `Write why ${l.n} was lost`, "tab='leads';ldF='Lost';render()", "sales"]));

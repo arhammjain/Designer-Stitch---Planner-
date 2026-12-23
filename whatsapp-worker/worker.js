@@ -62,6 +62,15 @@ export default {
       if (r.ok) { const list = await getList(env); list.push({ id: (r.data.messages || [{}])[0].id, to: num, t: Date.now(), text: text || `[template ${template}] ${(params || []).join(" | ")}`, out: 1 }); await env.INBOX.put("msgs", JSON.stringify(list.slice(-800))); }
       return json({ ok: r.ok, window: open, meta: r.data }, r.ok ? 200 : 502);
     }
+    // encrypted app data for phone ↔ desktop sync (the relay never sees the team password)
+    if (u.pathname === "/state" && req.method === "GET") { const st = await env.INBOX.get("state"); return json(st ? JSON.parse(st) : { v: 0 }); }
+    if (u.pathname === "/state" && req.method === "PUT") {
+      const b = await req.json(), cur = JSON.parse((await env.INBOX.get("state")) || '{"v":0}');
+      if ((b.prev || 0) !== (cur.v || 0)) return json({ error: "changed on another device", v: cur.v }, 409);
+      if (!b.ct || !b.iv) return json({ error: "nothing to save" }, 400);
+      const rec = { v: (cur.v || 0) + 1, t: b.t || Date.now(), iv: b.iv, ct: b.ct, salt: b.salt || cur.salt };
+      await env.INBOX.put("state", JSON.stringify(rec)); return json({ ok: true, v: rec.v });
+    }
     if (u.pathname === "/ping") return json({ ok: true, phone: !!env.WA_PHONE_ID, token: !!env.WA_TOKEN, kv: !!env.INBOX });
     return json({ error: "not found" }, 404);
   }
