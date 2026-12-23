@@ -38,6 +38,7 @@ function bkMerge(f) {
 }
 
 // ---------- (b) cloud sync ----------
+const devName = () => (/Android/i.test(navigator.userAgent) ? "Android phone" : /iPhone|iPad/i.test(navigator.userAgent) ? "iPhone" : /Windows/i.test(navigator.userAgent) ? "Windows computer" : /Mac/i.test(navigator.userAgent) ? "Mac" : "computer") + (/Edg\//.test(navigator.userAgent) ? " (Edge)" : /Chrome\//.test(navigator.userAgent) ? " (Chrome)" : "");
 const syncCfg = () => (S.sync = S.sync || { on: false, v: 0, at: 0 });
 const b64 = u => { let s = ""; const a = new Uint8Array(u); for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -82,10 +83,11 @@ async function syncNow(quiet, tries = 0) {
     const changed = J(merged) !== J(strip(S));
     if (changed) { const keep = { sync: S.sync, waApi: S.waApi }; S = { ...merged, ...keep }; fix(); }
     if (!rec.ct || v !== c.v || J(merged) !== J(base)) {
-      const nv = await stPut({ ...(await enc(merged)), salt: localStorage.getItem("dsSyncSalt"), t: Date.now(), by: navigator.userAgent.slice(0, 60) }, v);
+      const nv = await stPut({ ...(await enc(merged)), salt: localStorage.getItem("dsSyncSalt"), t: Date.now(), by: navigator.userAgent.slice(0, 60), dev: devName(), n: (merged.orders || []).length }, v);
+      c.remote = { dev: devName(), n: (merged.orders || []).length, t: Date.now(), me: 1 };
       if (nv === null) { syncing = false; if (tries < 3) return syncNow(quiet, tries + 1); throw new Error("busy – try again"); }
       c.v = nv;
-    } else c.v = v;
+    } else { c.v = v; if (rec.t) c.remote = { dev: rec.dev || (/(Android|iPhone)/.test(rec.by || "") ? "a phone" : "a computer"), n: rec.n, t: rec.t, me: rec.dev === devName() }; }
     if (bd) await bd.set(merged); c.at = Date.now(); syncMsg = ""; _saveRaw(); if (changed) render();
   } catch (e) { syncMsg = e.message; console.warn("sync:", e.message); }
   syncing = false;
@@ -114,7 +116,7 @@ viewSet = function () {
   <div class="btns"><button onclick="bkFile()">⬇️ Backup file from this device</button><label style="margin:0"><span class="btn" style="display:inline-block;cursor:pointer">🔀 Merge a backup file</span><input type="file" accept=".json,application/json,text/plain" style="display:none" onchange="bkMerge(this.files[0])"></label></div>
   <div style="margin-top:10px"><b>Cloud sync</b> ${c.on ? `<span class="chip gn">on · ${ago === null ? "not yet" : ago < 1 ? "just now" : ago + " min ago"}</span>${syncMsg ? ` <span class="chip rd">${esc(syncMsg)}</span>` : ""}` : `<span class="chip am">off</span>`}</div>
   <div class="mu">Stored in a private GitHub repository of yours (or later the Cloudflare relay). Data is locked with the team password on this device before it is sent – Cloudflare only stores scrambled data.</div>
-  ${c.on ? `<div class="mu">Via ${syncVia() === "gh" ? "GitHub · " + esc(ghCfg().repo) : "Cloudflare relay"}</div><div class="btns"><button onclick="syncNow()">Sync now</button>${syncVia() === "gh" ? `<button class="pri" onclick="syncQR()">📱 Connect another device</button>` : ""}<button onclick="syncOff()">Turn off on this device</button></div>` : `<label>Private GitHub repository<input id="sy_repo" placeholder="arhammjain/DS---Planner-Data" value="${esc((ghCfg() || {}).repo || "arhammjain/DS---Planner-Data")}"></label><label>GitHub token (fine-grained, Contents read & write on that repo only)${ghCfg() && ghCfg().token ? `<div class="mu">✓ Token saved on this device.</div>` : ""}<input id="sy_tok" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…  (long-press → Paste)" style="font-family:monospace;font-size:12px"></label><div style="display:flex;gap:6px;margin-top:6px"><input id="sy_pw" type="password" placeholder="Team password"><button class="pri" onclick="syncOn()">Turn on</button></div><div class="mu" style="margin-top:4px">Do this once on every phone and computer. The first sync on each device merges everything already on it.</div>`}<div id="sy_m" class="mu"></div></div>` + _vs13();
+  ${c.on ? `<div class="mu">Via ${syncVia() === "gh" ? "GitHub · " + esc(ghCfg().repo) : "Cloudflare relay"} · this device: <b>${esc(devName())}</b> with ${S.orders.length} orders${c.remote ? `<br>Shared copy: ${c.remote.n ?? "?"} orders, last saved by ${c.remote.me ? "this device" : esc(c.remote.dev)} ${Math.max(0, Math.round((Date.now() - c.remote.t) / 60000))} min ago` : ""}</div><div class="btns"><button onclick="syncNow()">Sync now</button>${syncVia() === "gh" ? `<button class="pri" onclick="syncQR()">📱 Connect another device</button>` : ""}<button onclick="syncOff()">Turn off on this device</button></div>` : `<label>Private GitHub repository<input id="sy_repo" placeholder="arhammjain/DS---Planner-Data" value="${esc((ghCfg() || {}).repo || "arhammjain/DS---Planner-Data")}"></label><label>GitHub token (fine-grained, Contents read & write on that repo only)${ghCfg() && ghCfg().token ? `<div class="mu">✓ Token saved on this device.</div>` : ""}<input id="sy_tok" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…  (long-press → Paste)" style="font-family:monospace;font-size:12px"></label><div style="display:flex;gap:6px;margin-top:6px"><input id="sy_pw" type="password" placeholder="Team password"><button class="pri" onclick="syncOn()">Turn on</button></div><div class="mu" style="margin-top:4px">Do this once on every phone and computer. The first sync on each device merges everything already on it.</div>`}<div id="sy_m" class="mu"></div></div>` + _vs13();
 };
 render();
 
