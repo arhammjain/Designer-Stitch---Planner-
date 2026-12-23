@@ -7,7 +7,36 @@
 //   APP_KEY       long random password; typed once in the Planner app (Settings → WhatsApp)
 // Optional variable: GREETING – auto-reply sent once to every new contact.
 // KV namespace binding: INBOX
+import Anthropic from "@anthropic-ai/sdk";
+import { z } from "zod";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 const GRAPH = "https://graph.facebook.com/v21.0";
+// ---------- agent brains (Claude) ----------
+// Extra secrets: ANTHROPIC_API_KEY (Claude), IG_TOKEN + IG_USER_ID (Instagram, optional), OWNER_PHONE (morning WhatsApp, optional)
+const MODEL = "claude-opus-5-6";
+const Brain = z.object({
+  summary: z.string().describe("2-3 sentences: how this desk is doing today and the one thing that matters most"),
+  today: z.array(z.object({ task: z.string(), why: z.string(), urgent: z.boolean() })).describe("3-8 concrete actions for today, most important first"),
+  drafts: z.array(z.object({ to: z.string(), channel: z.string(), text: z.string() })).describe("ready-to-send messages (WhatsApp / Instagram / email), written in the voice of the business; empty if none needed"),
+  ideas: z.array(z.string()).describe("ideas to grow sales / improve this desk; for marketing: reel and post ideas with hook, shots and caption"),
+  risks: z.array(z.string()).describe("things that will go wrong soon if nobody acts")
+});
+const SYS = `You are one member of the team at Designer Stitch, a garment manufacturing and screen-printing unit in Noida, India, that makes streetwear (tees, hoodies, joggers, co-ords) for D2C clothing brands: cut & sew, screen printing (puff, HD, discharge), embroidery via vendors, washes.
+You get your job description and a snapshot of the business from the factory app. Think like a sharp, proactive employee who owns the outcome: find what is late, at risk or being missed, and decide what to do today. Be specific – name orders (JO-/SO- numbers), clients, amounts and dates from the data. Never invent numbers that are not in the data; if data is missing, say what should be recorded.
+Write for a busy Indian factory owner: short, plain English, rupees in Indian format. Vendor names must appear only as their codes (FB-01, PR-02 …) – never real vendor names. Messages to clients are polite, warm and brief, signed "Team Designer Stitch".`;
+async function think(env, job) {
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const req = { model: MODEL, max_tokens: 16000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default", output_config: { effort: "medium", format: betaZodOutputFormat(Brain) },
+    system: [{ type: "text", text: SYS, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content: `YOU: ${job.name} – ${job.title}\nYOUR JOB: ${job.job}\n\nAPP SNAPSHOT (${new Date().toISOString().slice(0, 10)}):\n${JSON.stringify(job.data)}${job.ask ? "\n\nTHE OWNER ASKS: " + job.ask : ""}` }] };
+  for (let i = 0; i < 2; i++) {
+    let r; try { r = await client.beta.messages.parse(req); } catch (e) { if (e instanceof SyntaxError && i === 0) continue; throw e; }
+    if (r.stop_reason === "end_turn" && r.parsed_output) return { ...r.parsed_output, at: Date.now() };
+    if (r.stop_reason === "refusal") throw new Error("Claude declined this request");
+    if (r.stop_reason !== "schema_enforcement_failed") throw new Error("no usable answer: " + r.stop_reason);
+  }
+  throw new Error("no usable answer");
+}
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type,x-app-key", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" };
 const json = (x, s = 200) => new Response(JSON.stringify(x), { status: s, headers: { "content-type": "application/json", ...cors } });
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
@@ -22,7 +51,14 @@ async function graphSend(env, body) {
   return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
 }
 const getList = async env => JSON.parse((await env.INBOX.get("msgs")) || "[]");
+async function morning(env) { // every agent thinks once a day, even if nobody opens the app
+  const d = JSON.parse((await env.INBOX.get("digest")) || "null"); if (!d || !env.ANTHROPIC_API_KEY) return;
+  const lines = [];
+  for (const job of d.jobs) { try { const out = await think(env, job); await env.INBOX.put("brain:" + job.role, JSON.stringify(out)); lines.push(`*${job.name}*: ${out.summary}`); } catch (e) { lines.push(`*${job.name}*: could not think (${e.message})`); } }
+  if (env.OWNER_PHONE && env.WA_TOKEN && lines.length) await graphSend(env, { to: env.OWNER_PHONE, type: "text", text: { body: "Good morning ☀️ – your team's plan for today:\n\n" + lines.join("\n\n") } });
+}
 export default {
+  async scheduled(event, env, ctx) { ctx.waitUntil(morning(env)); },
   async fetch(req, env) {
     const u = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
@@ -70,6 +106,15 @@ export default {
       if (!b.ct || !b.iv) return json({ error: "nothing to save" }, 400);
       const rec = { v: (cur.v || 0) + 1, t: b.t || Date.now(), iv: b.iv, ct: b.ct, salt: b.salt || cur.salt };
       await env.INBOX.put("state", JSON.stringify(rec)); return json({ ok: true, v: rec.v });
+    }
+    if (u.pathname === "/brain" && req.method === "POST") { if (!env.ANTHROPIC_API_KEY) return json({ error: "no Claude key on the relay" }, 400); const job = await req.json(); try { const out = await think(env, job); await env.INBOX.put("brain:" + job.role, JSON.stringify(out)); return json(out); } catch (e) { return json({ error: e.message }, 502); } }
+    if (u.pathname === "/brains") { const roles = JSON.parse((await env.INBOX.get("roles")) || "[]"), out = {}; for (const r of roles) { const v = await env.INBOX.get("brain:" + r); if (v) out[r] = JSON.parse(v); } return json(out); }
+    if (u.pathname === "/digest" && req.method === "POST") { const d = await req.json(); await env.INBOX.put("digest", JSON.stringify(d)); await env.INBOX.put("roles", JSON.stringify(d.jobs.map(j => j.role))); return json({ ok: true }); }
+    if (u.pathname === "/ig") {
+      if (!env.IG_TOKEN || !env.IG_USER_ID) return json({ error: "Instagram not connected on the relay" }, 400);
+      const f = "caption,media_type,like_count,comments_count,timestamp,permalink,thumbnail_url,media_url";
+      const [me, media] = await Promise.all([fetch(`${GRAPH}/${env.IG_USER_ID}?fields=username,followers_count,media_count&access_token=${env.IG_TOKEN}`).then(r => r.json()), fetch(`${GRAPH}/${env.IG_USER_ID}/media?fields=${f}&limit=30&access_token=${env.IG_TOKEN}`).then(r => r.json())]);
+      return json({ me, media: media.data || [], error: (me.error || media.error || {}).message });
     }
     if (u.pathname === "/ping") return json({ ok: true, phone: !!env.WA_PHONE_ID, token: !!env.WA_TOKEN, kv: !!env.INBOX });
     return json({ error: "not found" }, 404);

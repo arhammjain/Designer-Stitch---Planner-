@@ -25,17 +25,15 @@ Open these in Chrome on a laptop (or Chrome on the phone with ⋮ → Desktop si
 7. [WhatsApp Manager](https://business.facebook.com/wa/manage/home/) → Message templates → Create: category **Utility**, name `order_update`, language English, body:
    `Hi {{1}}, update on your order {{2}}: {{3}} – Team Designer Stitch`
 
-## B. Cloudflare (about 10 minutes)
+## B. Cloudflare (5 minutes) – Jarvis deploys the relay for you
 1. Sign up free at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
-2. Workers & Pages → Create → Worker → name `ds-whatsapp` → Deploy → Edit code → replace everything with the contents of `worker.js` (this folder) → Deploy.
-3. Storage & Databases → KV → Create namespace `ds-inbox`. Then the worker → Settings → Bindings → Add → KV namespace → variable name `INBOX` → `ds-inbox`.
-4. The worker → Settings → Variables and Secrets → add, type **Secret**:
-   - `WA_TOKEN` = token from A5
-   - `WA_PHONE_ID` = phone number ID from A3
-   - `APP_SECRET` = app secret from A6
-   - `VERIFY_TOKEN` = any word you make up, e.g. `stitch-verify-2027`
-   - `APP_KEY` = a long random password (20+ characters) – you'll type it once in the app
-   - `GREETING` (optional, type Text) = your welcome message (copy from David's desk → Auto-replies)
+2. My Profile → API Tokens → Create token → template **Edit Cloudflare Workers** → Continue → Create token. Give it to Jarvis through the secure form he opens (never paste it in chat).
+3. Jarvis then creates the storage, deploys the relay (it needs a build step, so it can't be pasted in the dashboard) and sets the daily 7:30 schedule.
+4. You paste these **secrets** yourself (Workers & Pages → ds-whatsapp → Settings → Variables and Secrets → Add → type Secret), so Jarvis never sees them:
+   - `WA_TOKEN` = Meta token (A5) · `WA_PHONE_ID` = phone number ID (A3) · `APP_SECRET` = Meta app secret (A6)
+   - `VERIFY_TOKEN` = any word you make up · `APP_KEY` = a long random password (you'll type it once in the app)
+   - `ANTHROPIC_API_KEY` = Claude API key for the agent brains – create at platform.claude.com → API keys (add some prepaid credit; the whole team costs roughly ₹50–80 a day)
+   - optional: `IG_TOKEN` + `IG_USER_ID` (Instagram for David – the same Meta token works if the Instagram account is added to the system user), `OWNER_PHONE` (your WhatsApp number for the 7:30 morning plan), `GREETING` (welcome auto-reply)
 
 ## C. Connect Meta to the relay
 App dashboard → WhatsApp → Configuration → Webhook → Edit:
