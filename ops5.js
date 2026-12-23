@@ -60,7 +60,7 @@ viewLeads = function () { const h = _vl5(), k = h.indexOf("</div></div>") + 12; 
 const _vs5 = viewSet;
 viewSet = function () {
   const c = waCfg(), f = (k, l, t = "text", ph = "") => `<label>${l}<input type="${t}" value="${esc(c[k] || "")}" placeholder="${ph}" onchange="waCfg()['${k}']=this.value.trim();save()"></label>`;
-  return `<div class="card"><b>💬 WhatsApp – automatic (official Meta Cloud API)</b><div class="mu">Fill these after the relay is set up (I'll give you the two values). Leave empty to keep using the WhatsApp buttons only.</div>
+  return `<div class="card"><b>💬 WhatsApp – automatic (official Meta Cloud API)</b><div class="mu">Leave these empty for now. Jarvis gives you the relay address and app key once the relay is set up on Cloudflare. Until then the WhatsApp buttons work as usual.</div>
   ${f("url", "Relay address", "url", "https://ds-whatsapp.<name>.workers.dev")}${f("key", "App key", "password")}<div class="g2">${f("tpl", "Order-update template name", "text", "order_update")}${f("lang", "Template language", "text", "en")}</div>
   <div class="btns"><button onclick="waTest()">Test connection</button><button onclick="Notification.requestPermission()">Allow lead notifications</button></div><div id="wa_m" class="mu"></div></div>` + _vs5();
 };

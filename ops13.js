@@ -72,7 +72,7 @@ save = function () { _saveRaw(); if (syncCfg().on) { clearTimeout(syncTimer); sy
 setInterval(() => syncNow(true), 90000); setTimeout(() => syncNow(true), 5000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) syncNow(true); else if (syncCfg().on) { clearTimeout(syncTimer); syncNow(true); } });
 async function syncOn() {
-  const m = document.getElementById("sy_m"), pw = document.getElementById("sy_pw").value; if (!waOn()) { m.textContent = "First fill the relay address and app key in the WhatsApp card above."; return; }
+  const m = document.getElementById("sy_m"), pw = document.getElementById("sy_pw").value; if (!waOn()) { m.textContent = "Not available yet: sync runs through your private relay on Cloudflare, which Jarvis sets up once your Cloudflare account is ready. He will then tell you the relay address and app key to type in the WhatsApp card below."; return; }
   if (!pw) { m.textContent = "Enter the team password."; return; }
   try {
     m.textContent = "Connecting…"; const r = await fetch(waCfg().url.replace(/\/$/, "") + "/state", { headers: { "x-app-key": waCfg().key } }); if (!r.ok) throw new Error("relay " + r.status);

@@ -81,7 +81,7 @@ function shotList() {
 const _vs16 = viewSet;
 viewSet = function () {
   return `<div class="card"><b>🧠 Agent brains</b> ${brainOn() ? '<span class="chip gn">on</span>' : '<span class="chip am">off</span>'}<div class="mu">Each team member (Jordan, JP Morgan, David, Trisha, Rogers…) reads their part of the app and thinks with Claude: a summary, today's plan, ready-to-send messages, ideas and risks. Runs on your own relay every morning at 7:30 and whenever you tap "Think now". Needs the relay set up (WhatsApp card below) and a Claude API key saved on the relay. Cost: roughly ₹50–80 a day for the whole team (Claude Opus 5.6).</div>
-  <label class="ck"><input type="checkbox" ${S.brainOn ? "checked" : ""} onchange="S.brainOn=this.checked;_saveRaw();render();if(this.checked)brainSync()"> Switch on agent brains</label>${S.brainOn && !waOn() ? `<div class="chip am">Fill the relay address and app key first.</div>` : ""}</div>` + _vs16();
+  <label class="ck"><input type="checkbox" ${S.brainOn ? "checked" : ""} onchange="S.brainOn=this.checked;_saveRaw();render();if(this.checked)brainSync()"> Switch on agent brains</label>${S.brainOn && !waOn() ? `<div class="mu" style="color:var(--am)">⏳ Waiting for your private relay on Cloudflare. Jarvis sets it up once your Cloudflare account is ready, then gives you the relay address and app key for the WhatsApp card below.</div>` : ""}</div>` + _vs16();
 };
 const _fix16 = fix; fix = function () { _fix16(); try { team(); } catch (e) { } };
 render();
