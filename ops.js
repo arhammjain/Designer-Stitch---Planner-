@@ -70,9 +70,9 @@ function dcSheet(no) {
   sheetOpen(`<div style="border:2px solid #000;padding:12px;color:#000;background:#fff">
   <div style="display:flex;justify-content:space-between;align-items:flex-start"><div><b style="font-size:20px">${esc(C.name)}</b><br><small>${esc(C.addr).replace(/\n/g, "<br>")}${C.gstin ? "<br>GSTIN: " + esc(C.gstin) : ""}${C.ph ? "<br>Ph: " + esc(C.ph) : ""}</small></div><div style="text-align:right"><b style="font-size:18px">DELIVERY CHALLAN</b><br>No: <b>${c.no}</b><br>Date: ${fmt(parse(c.d))}<br>Purpose: ${esc(c.purpose)}</div></div>
   <table style="margin-top:10px"><tr><td style="width:50%"><small>CONSIGNEE (SHIP TO)</small><br><b>${esc(c.buyer)}</b><br>${esc(k.addr).replace(/\n/g, "<br>")}${k.gstin ? "<br>GSTIN: " + esc(k.gstin) : ""}${k.ph ? "<br>Ph: " + esc(k.ph) : ""}</td><td><small>ORDER / TRANSPORT</small><br>Order: <b>${esc(c.order || "–")}</b><br>Courier / transport: ${esc(c.courier || "–")}<br>LR / tracking: ${esc(c.trk || "–")}<br>Vehicle: ${esc(c.veh || "–")}</td></tr></table>
-  <table style="margin-top:8px"><tr><th>#</th><th>Description of goods</th><th>HSN</th>${szs.map(s => `<th>${s}</th>`).join("")}<th>Qty (pcs)</th>${c.rate ? "<th>Rate</th><th>Value</th>" : ""}</tr>
-  ${c.items.map((i, n) => `<tr><td>${n + 1}</td><td>${esc(i.desc)}</td><td>${esc(i.hsn || "")}</td>${szs.map(s => `<td>${(i.sz || {})[s] || ""}</td>`).join("")}<td><b>${i.qty}</b></td>${c.rate ? `<td>${c.rate}</td><td>${inr(c.rate * i.qty)}</td>` : ""}</tr>`).join("")}
-  <tr><th colspan="${3 + szs.length}" style="text-align:right">TOTAL</th><th>${dcQty(c)}</th>${c.rate ? `<th></th><th>${inr(c.rate * dcQty(c))}</th>` : ""}</tr></table>
+  <table style="margin-top:8px"><tr><th>#</th><th>Description of goods</th><th>HSN</th>${szs.map(s => `<th>${s}</th>`).join("")}<th>Qty (pcs)</th>${(c.rate || c.items.some(i => +i.rate)) ? "<th>Rate</th><th>Value</th>" : ""}</tr>
+  ${c.items.map((i, n) => `<tr><td>${n + 1}</td><td>${esc(i.desc)}</td><td>${esc(i.hsn || "")}</td>${szs.map(s => `<td>${(i.sz || {})[s] || ""}</td>`).join("")}<td><b>${i.qty}</b></td>${(c.rate || c.items.some(x => +x.rate)) ? `<td>${+i.rate || c.rate || ""}</td><td>${inr((+i.rate || +c.rate || 0) * i.qty)}</td>` : ""}</tr>`).join("")}
+  <tr><th colspan="${3 + szs.length}" style="text-align:right">TOTAL</th><th>${dcQty(c)}</th>${(c.rate || c.items.some(x => +x.rate)) ? `<th></th><th>${inr(c.items.reduce((a, x) => a + (+x.rate || +c.rate || 0) * x.qty, 0))}</th>` : ""}</tr></table>
   <p style="font-size:12px">Received the above goods in good condition. Count checked against the packing list.${c.note ? "<br>Note: " + esc(c.note) : ""}</p>
   <table style="margin-top:30px"><tr><td style="height:50px;vertical-align:bottom">Receiver's signature & stamp</td><td style="vertical-align:bottom">Dispatched by: ${esc(tn("dispatch"))}</td><td style="vertical-align:bottom">For ${esc(C.name)}<br>Authorised signatory</td></tr></table></div>`);
 }
@@ -83,7 +83,7 @@ function invSheet(no) {
   <div style="display:flex;justify-content:space-between"><div><b style="font-size:20px">${esc(C.name)}</b><br><small>${esc(C.addr).replace(/\n/g, "<br>")}${C.gstin ? "<br>GSTIN: " + esc(C.gstin) : ""}${C.state ? "<br>State: " + esc(C.state) : ""}</small></div><div style="text-align:right"><b style="font-size:18px">TAX INVOICE</b><br>No: <b>${esc(b.inv)}</b><br>Date: ${fmt(parse(b.d))}<br>Against challan ${c.no}</div></div>
   <table style="margin-top:10px"><tr><td><small>BILL TO</small><br><b>${esc(c.buyer)}</b><br>${esc(k.addr).replace(/\n/g, "<br>")}${k.gstin ? "<br>GSTIN: " + esc(k.gstin) : ""}<br>Place of supply: ${esc(k.state || C.state || "")}</td><td><small>ORDER</small><br>${esc(c.order || "–")}<br>Dispatched ${fmt(parse(c.d))}</td></tr></table>
   <table style="margin-top:8px"><tr><th>#</th><th>Description</th><th>HSN</th><th>Qty</th><th>Rate</th><th>Taxable value</th></tr>
-  ${c.items.map((i, n) => `<tr><td>${n + 1}</td><td>${esc(i.desc)}</td><td>${esc(i.hsn || "")}</td><td>${i.qty}</td><td>${b.rate}</td><td>${inr(i.qty * b.rate)}</td></tr>`).join("")}
+  ${c.items.map((i, n) => `<tr><td>${n + 1}</td><td>${esc(i.desc)}</td><td>${esc(i.hsn || "")}</td><td>${i.qty}</td><td>${+i.rate || b.rate}</td><td>${inr(i.qty * (+i.rate || b.rate))}</td></tr>`).join("")}
   <tr><td colspan="5" style="text-align:right">Taxable value</td><td>${inr(taxable)}</td></tr>
   ${inter ? `<tr><td colspan="5" style="text-align:right">IGST ${b.gst}%</td><td>${inr(gst)}</td></tr>` : `<tr><td colspan="5" style="text-align:right">CGST ${b.gst / 2}%</td><td>${inr(gst / 2)}</td></tr><tr><td colspan="5" style="text-align:right">SGST ${b.gst / 2}%</td><td>${inr(gst / 2)}</td></tr>`}
   <tr><th colspan="5" style="text-align:right">INVOICE TOTAL</th><th>${inr(tot)}</th></tr></table>
@@ -96,7 +96,7 @@ function dcAct(no, how) {
     const rate = +g("br_"), gst = +g("bg_");
     if (!rate) { alert("Enter the rate per piece."); return; }
     S.n.INV = (S.n.INV || 0) + 1;
-    c.bill = { how: "bill", inv: g("bi_") || `DS/${fy(today())}/${String(S.n.INV).padStart(3, "0")}`, rate, gst, amt: rate * dcQty(c), d: today() };
+    c.bill = { how: "bill", inv: g("bi_") || `DS/${fy(today())}/${String(S.n.INV).padStart(3, "0")}`, rate, gst, amt: (c.items.some(i => +i.rate) && +rate === +c.rate) ? c.items.reduce((t, i) => t + (+i.rate || rate) * i.qty, 0) : rate * dcQty(c), d: today() };
     c.st = "billed"; if (k => 1) cli(c.buyer).gstin = g("bgst_") || cli(c.buyer).gstin;
   } else if (how === "cash") {
     const a = +g("bc_"); if (!a) { alert("Enter the cash amount received."); return; }
