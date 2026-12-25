@@ -1,5 +1,5 @@
 // Offline support: the app works with no internet. New versions load on the next open.
-const V = "ds-v22", FILES = ["./", "index.html", "platform.js", "agents.js", "van.js", "ops.js", "ops2.js", "ops3.js", "ops4.js", "ops5.js", "ops6.js", "ops7.js", "ops8.js", "ops9.js", "ops10.js", "ops11.js", "ops12.js", "ops13.js", "ops14.js", "ops15.js", "ops16.js", "ops17.js", "ui.css", "lib/imagetracer.js", "qrcode.min.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
+const V = "ds-v23", FILES = ["./", "index.html", "platform.js", "agents.js", "van.js", "ops.js", "ops2.js", "ops3.js", "ops4.js", "ops5.js", "ops6.js", "ops7.js", "ops8.js", "ops9.js", "ops10.js", "ops11.js", "ops12.js", "ops13.js", "ops14.js", "ops15.js", "ops16.js", "ops17.js", "ops18.js", "ui.css", "lib/imagetracer.js", "qrcode.min.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener("fetch", e => {
