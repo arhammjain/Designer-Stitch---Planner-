@@ -134,3 +134,18 @@ function itCard() {
 const _vi22 = viewInv;
 viewInv = function () { const h = _vi22(), i = h.lastIndexOf('<div class="card"><b>Add a generic item</b>'), j = i < 0 ? -1 : h.indexOf("Add item</button></div>", i); return itCard() + (j < 0 ? h : h.slice(0, i) + h.slice(j + 23)); };
 zipInit(); render();
+
+// ---------- drawstrings are bought and stored in pieces, 1 per garment (not metres) ----------
+function dsInit() {
+  const I = S.inv.items, d = I.find(x => /^drawstrings?$/i.test(x.name.trim()) && x.unit === "m");
+  if (d) {
+    if (!S.inv.log.some(l => l.item === d.id) && !(S.inv.needs || []).some(n => n.item === d.id && !n.done)) d.unit = "pcs";
+    else { d.name = "Drawstring (old stock in metres)"; d.min = 0; d.per = 0; } // metres can't be turned into pieces, so the old figure is kept apart
+  }
+  if (!I.some(x => /^drawstrings?$/i.test(x.name.trim()))) I.push({ id: "dspcs", name: "Drawstring", unit: "pcs", min: 0, per: 0, cat: "generic" });
+  for (const g in S.bomX || {}) S.bomX[g].forEach(b => { if (/^drawstrings?$/i.test(b[0]) && b[1] === "m") { b[1] = "pcs"; b[2] = 1; } });
+  S.orders.forEach(o => { if (o.trims && o.done < stagesOf(o).length) o.trims = o.trims.replace(/^Drawstring – [\d.]+ m\/pc$/gm, "Drawstring – 1 pcs/pc"); });
+}
+const _fix22 = fix;
+fix = function () { _fix22(); try { dsInit(); } catch (e) { console.error(e); } };
+dsInit(); render();
