@@ -3,7 +3,7 @@
 
 const ROLES = {
   sales:      { t: "Sales",                 def: "Sales",           d: "Brings in new clients and orders. Owns leads, follow-ups, order booking and the 50% advance." },
-  samples:    { t: "Sampling & job orders", def: "Rakhi",           d: "Owns every sample job order from opening to dispatch inside 10 days, and the pre-production sample before any cutting." },
+  samples:    { t: "Sampling & job orders", def: "Natasha",           d: "Owns every sample job order from opening to dispatch inside 10 days, and the pre-production sample before any cutting." },
   crm:        { t: "Client care (CRM)",     def: "Client care",     d: "Keeps clients coming back: feedback after every dispatch, sample feedback, and calls to clients who have gone quiet." },
   marketing:  { t: "Marketing",             def: "Marketing",       d: "Fills the lead pipeline: posts and campaigns every week, logged with cost and leads." },
   accounts:   { t: "Accounts",              def: "Accounts",        d: "Collects 50 / 30 / 20 payments on time, keeps overdue at zero and raises POs for outsourced work." },
@@ -282,7 +282,7 @@ function deskProduction() {
 }
 function cutSave(id) { const o = ordr(id), cut = {}; sizesOf(o).forEach(s => { const e = document.getElementById(`cq_${id}_${s}`); if (e && e.value !== "") cut[s] = +e.value; }); if (!sum(cut)) return; o.cut = cut; amsg = `Cutting count saved for ${o.no}: ${sum(cut)} pcs.`; save(); render(); }
 
-// Sampling desk (Rakhi)
+// Sampling desk (Natasha)
 function deskSamples() {
   const sm = active().filter(o => o.kind === "sample");
   return `<div class="card"><b>Open samples (${sm.length})</b>` + (sm.length ? sm.map(o => { const day = Math.floor((Date.now() - parse(o.start)) / DAY), st = stagesOf(o); return `<div class="st" style="cursor:pointer" onclick="tab='orders';open='${o.id}';render()">${thumb(o, 40)}<div style="flex:1"><b>${esc(o.no)}</b> ${esc(o.buyer)} ${esc(o.style)}<small>now at: ${ST[st[o.done]] ? ST[st[o.done]].l : "done"}</small></div><span class="chip ${day >= 8 ? "rd" : day >= 6 ? "am" : "gn"}">day ${day}</span></div>`; }).join("") : `<div class="mu">No open samples.</div>`) + `</div>`;

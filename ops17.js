@@ -1,5 +1,5 @@
 // Round 18: (1) challans with many products, (2) payments due in Billing + payments and job cards on every order
-// (also completed ones), (3) staff logins: Rakhi / Dubey see only Challans, Planner, New order and Counts.
+// (also completed ones), (3) staff logins: Natasha / Dubey see only Challans, Planner, New order and Counts.
 
 // ======================================================================
 // 1. CHALLAN WITH MANY PRODUCTS
@@ -109,10 +109,10 @@ async function userPin(id) { const p = prompt("New PIN (4–8 digits):"); if (!p
 function userDel(id) { if (!confirm("Remove this login?")) return; S.users = users().filter(u => u.id !== id); save(); render(); }
 const _vs17 = viewSet;
 viewSet = function () {
-  return `<div class="card"><b>👥 Team logins</b><div class="mu">Staff logins (e.g. Rakhi, Dubey) only see <b>Challans, Planner, New order and Counts</b> – no money, billing, salaries, vendors or settings. Set your owner PIN first; then every device asks who is using it.</div>
+  return `<div class="card"><b>👥 Team logins</b><div class="mu">Staff logins (e.g. Natasha, Dubey) only see <b>Challans, Planner, New order and Counts</b> – no money, billing, salaries, vendors or settings. Set your owner PIN first; then every device asks who is using it.</div>
   ${S.ownerPinH ? `<div class="chip gn" style="margin-top:6px">Owner PIN set · this device: ${meId() === "owner" ? "owner" : esc((me() || {}).name || "–")}</div>` : `<div class="btns"><button class="pri" onclick="ownerPin()">Set owner PIN</button></div>`}
   ${users().map(u => `<div class="st"><div style="flex:1"><b>${esc(u.name)}</b><small>Challans · Planner · New order · Counts</small></div><button onclick="userPin('${u.id}')">Change PIN</button><button class="dg" onclick="userDel('${u.id}')">×</button></div>`).join("")}
-  ${S.ownerPinH ? `<div class="g2"><label>Name<input id="us_n" placeholder="Rakhi"></label><label>PIN for them<input id="us_p" inputmode="numeric" placeholder="4–8 digits"></label></div><button style="margin-top:8px" onclick="userAdd()">➕ Add staff login</button><div class="btns"><button onclick="ownerPin()">Change owner PIN</button><button onclick="logout()">Switch user on this device</button></div>` : ""}
+  ${S.ownerPinH ? `<div class="g2"><label>Name<input id="us_n" placeholder="Natasha"></label><label>PIN for them<input id="us_p" inputmode="numeric" placeholder="4–8 digits"></label></div><button style="margin-top:8px" onclick="userAdd()">➕ Add staff login</button><div class="btns"><button onclick="ownerPin()">Change owner PIN</button><button onclick="logout()">Switch user on this device</button></div>` : ""}
   <div class="mu" style="margin-top:6px">On a staff phone: open the app, turn on Cloud sync (scan the QR from your device), then log in with their name and PIN. Note: this keeps screens tidy and private in daily use; it is not bank-grade security.</div></div>` + _vs17();
 };
 // render guard: staff only see their tabs; everyone without a login sees the login card
