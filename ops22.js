@@ -285,7 +285,7 @@ async function ovImage(share) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">${xhtml}</foreignObject></svg>`;
   const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error("could not draw the sheet")); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
   const sc = 2, cv = document.createElement("canvas"); cv.width = W * sc; cv.height = H * sc; const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.scale(sc, sc); g.drawImage(img, 0, 0);
-  const blob = await new Promise(r => cv.toBlob(r, "image/png")), t = (ov.textContent.match(/\b(?:DC|JO|SO|PI|PO|INV)-?\d{3,}\b/) || [])[0] || (ov.querySelector("b,h2,h3") || {}).textContent || "sheet", fn = "DS-" + t.trim().replace(/[^A-Za-z0-9]+/g, "-").slice(0, 40) + ".png";
+  const blob = await new Promise(r => cv.toBlob(r, "image/png")), t = (ov.textContent.match(/\b(?:DC|JO|SO|PI|PO|INV)-?\d+/) || [])[0] || (ov.querySelector("b,h2,h3") || {}).textContent || "sheet", fn = "DS-" + t.trim().replace(/[^A-Za-z0-9]+/g, "-").slice(0, 40) + ".png";
   const file = new File([blob], fn, { type: "image/png" });
   if (share && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: t }); return; } catch (e) { if (e.name === "AbortError") return; } }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fn; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
@@ -386,3 +386,15 @@ render = function () {
   try { const v = document.getElementById("v"); if (v && tab !== "smp" && tab !== "me") { const b = sampleBanner(); if (b) v.insertAdjacentHTML("afterbegin", b); } } catch (e) { }
 };
 render();
+
+// Claude-brain extras (only present once the relay has the updated prompt): problems, improvements, lead ideas
+const _bc22 = brainCard;
+brainCard = function (r) {
+  let h = _bc22(r); const x = B()[r]; if (!x) return h;
+  const add = [];
+  if ((x.problems || []).length) add.push(`<div class="card"><b>🧠 ${esc(tn(r).split(" ")[0])} spotted these problems</b>` + x.problems.map(p => `<div class="st"><div style="flex:1"><b>${esc(p.problem)}</b><small>Evidence: ${esc(p.evidence)}</small><small>➜ ${esc(p.fix)}</small><small>Worth: ${esc(p.impact)}</small></div></div>`).join("") + `</div>`);
+  if ((x.improvements || []).length) add.push(`<div class="card"><b>🚀 How ${esc(tn(r).split(" ")[0])} would improve the factory</b>` + x.improvements.map(t => `<div class="st"><div style="flex:1">${esc(t)}</div></div>`).join("") + `</div>`);
+  if ((x.leads || []).length) add.push(`<div class="card"><b>🎯 Lead ideas from ${esc(tn(r).split(" ")[0])}</b>` + x.leads.map((l, i) => `<div class="st"><div style="flex:1"><b>${esc(l.name)}</b><small>${esc(l.why)}</small><small>Angle: ${esc(l.angle)}</small></div><button style="padding:3px 9px" onclick="brainLead(${i})">➕ Lead</button></div>`).join("") + `</div>`);
+  return h + add.join("");
+};
+function brainLead(i) { const l = ((B().sales || {}).leads || [])[i]; if (!l || leadHas(l.name)) return; S.leads = S.leads || []; S.leads.push({ id: "b" + Date.now() + i, n: l.name, c: "", s: "Jordan's brain", v: "", w: l.why + " – " + l.angle, nx: today(), st: "New", note: "", d: today(), log: [] }); save(); render(); }
