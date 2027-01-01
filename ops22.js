@@ -197,18 +197,21 @@ digest = function (r) { const d = _dig22(r); try { d.analystFindings = findings(
 // ======================================================================
 // 2. PEOPLE: roles, access and "My day"
 // ======================================================================
-const BASE_STAFF = ["me", "plan", "new", "challans", "counts", "smp"];
 const ROLEGUESS = n => /natasha|rakhi/i.test(n) ? "samples" : /dubey|abhishek/i.test(n) ? "accounts" : /kavita|disha/i.test(n) ? "sales" : "production";
 const roleOf = u => (u && (u.role || ROLEGUESS(u.name))) || "production";
-const ROLE_X = { samples: ["orders"], accounts: ["bill", "people"], sales: ["leads"], production: ["inv", "req"], crm: ["leads"], dispatch: [], marketing: [] };
-const XTABS = [["orders", "Orders"], ["bill", "Billing"], ["people", "People / karigar pay"], ["leads", "Sales"], ["req", "Buy list"], ["inv", "Store"]];
-const userX = u => Array.isArray(u.x) ? u.x : (ROLE_X[roleOf(u)] || []);
-const userTabs = u => [...new Set([...BASE_STAFF, ...userX(u)])];
-function userSet(id, k, v) { const u = users().find(x => x.id === id); if (!u) return; if (k === "role") { u.role = v; delete u.x; } else if (k === "x") { const a = userX(u).slice(), i = a.indexOf(v); i >= 0 ? a.splice(i, 1) : a.push(v); u.x = a; } save(); render(); }
+// every tab the owner can tick for a person (Home "My day" and Challans are always on)
+const ALLTABS = [["smp", "🧵 Samples"], ["orders", "📦 Orders"], ["new", "➕ New order"], ["plan", "🗂️ Planner"], ["challans", "🚚 Challans"], ["counts", "🔢 Counts (cutting & karigar pieces)"], ["leads", "🤝 Sales / Leads"], ["bill", "🧾 Billing & payments"], ["people", "🗓️ People, salary & karigar pay"], ["req", "🛒 Buy list"], ["inv", "🏬 Store"], ["team", "👥 Team desks"], ["rep", "📊 Staff report"], ["goals", "🎯 Goals"]];
+const ROLE_TABS = { samples: ["smp", "orders", "new", "plan", "counts", "challans"], sales: ["smp", "leads", "new", "challans", "plan"], accounts: ["smp", "bill", "people", "counts", "challans", "plan"], production: ["smp", "plan", "new", "counts", "challans", "inv", "req"], crm: ["smp", "leads", "challans"], dispatch: ["smp", "plan", "challans", "counts"], marketing: ["leads", "challans"], hr: ["people", "challans"] };
+const allowOf = u => Array.isArray(u.allow) ? u.allow : (ROLE_TABS[roleOf(u)] || ["smp", "plan", "new", "challans", "counts"]);
+const userTabs = u => [...new Set(["me", "challans", ...allowOf(u)])];
+function userSet(id, k, v) { const u = users().find(x => x.id === id); if (!u) return; if (k === "role") { u.role = v; delete u.allow; } else if (k === "ph") u.ph = v.trim(); save(); render(); }
+function userTick(id, t, on) { const u = users().find(x => x.id === id); if (!u) return; const a = allowOf(u).slice(), i = a.indexOf(t); if (on && i < 0) a.push(t); if (!on && i >= 0) a.splice(i, 1); u.allow = a; save(); render(); }
 function accessCard() {
-  return `<div class="card"><b>🔐 Roles & access for each person</b><div class="mu">Everyone can make challans. The role decides their "My day" screen (tasks + KRAs) and which extra tabs they can open. Add the person's login above first.</div>` +
-    (users().length ? users().map(u => `<div style="margin-top:10px"><b>${esc(u.name)}</b><label>Role<select onchange="userSet('${u.id}','role',this.value)">${Object.keys(ROLES).filter(r => r !== "owner" && r !== "van").map(r => `<option value="${r}" ${roleOf(u) === r ? "selected" : ""}>${esc(ROLES[r].t)}</option>`).join("")}</select></label>
-      <div class="btns">${XTABS.map(([k, l]) => `<button class="${userX(u).includes(k) ? "pri" : ""}" style="padding:5px 10px" onclick="userSet('${u.id}','x','${k}')">${userX(u).includes(k) ? "✓ " : ""}${l}</button>`).join("")}</div></div>`).join("") : `<div class="mu">No staff logins yet. Set your owner PIN and add Natasha, Dubey ji, Kavita and Disha above.</div>`) + `</div>`;
+  return `<div class="card"><b>🔐 Who can see what</b><div class="mu">Tick the tabs each person may open. Everyone always has <b>My day</b> and <b>Challans</b>. Settings is never available to staff. Add the person's login above first.</div>` +
+    (users().length ? users().map(u => `<details class="card" style="margin-top:8px"><summary><b>${esc(u.name)}</b> <span class="mu">· ${esc(ROLES[roleOf(u)].t)} · ${userTabs(u).length - 2} extra tabs</span></summary>
+      <label>Role (decides their My day tasks and KRAs)<select onchange="userSet('${u.id}','role',this.value)">${Object.keys(ROLES).filter(r => r !== "owner" && r !== "van").map(r => `<option value="${r}" ${roleOf(u) === r ? "selected" : ""}>${esc(ROLES[r].t)}</option>`).join("")}</select></label>
+      <label>WhatsApp number (for reminders)<input type="tel" value="${esc(u.ph || "")}" onchange="userSet('${u.id}','ph',this.value)"></label>
+      ${ALLTABS.filter(([k]) => k !== "challans").map(([k, l]) => `<label class="ck"><input type="checkbox" ${allowOf(u).includes(k) ? "checked" : ""} onchange="userTick('${u.id}','${k}',this.checked)"> ${l}</label>`).join("")}</details>`).join("") : `<div class="mu">No staff logins yet. Set your owner PIN and add Natasha, Dubey ji, Kavita and Disha above.</div>`) + `</div>`;
 }
 const _vs22 = viewSet;
 viewSet = function () { const h = _vs22(), k = h.indexOf('<div class="card"><b>'); const i = h.indexOf("</div>\n", h.indexOf("Team logins")); return accessCard() + h; };
@@ -234,7 +237,7 @@ const openSamples = () => active().filter(o => o.kind === "sample");
 const chasedToday = o => (o.chase || []).some(c => c.d === today());
 const sampleDay = o => Math.max(1, daysSince(o.start) + 1);
 function smpBy(id, v) { const o = ordr(id); if (o) { o.by = v; save(); render(); } }
-function smpChase(id) { const o = ordr(id), t = prompt("What happened? (e.g. called buyer, waiting for print, pushed to Friday)") ; if (!o || t === null) return; (o.chase = o.chase || []).push({ d: today(), by: (me() || {}).name || "Arham", t: t.trim() || "chased" }); save(); render(); }
+function smpChase(id) { const o = ordr(id), t = prompt("What happened? (e.g. called buyer, waiting for print, pushed to Friday)") ; if (!o || t === null) return; (o.chase = o.chase || []).push({ d: today(), by: (me() || {}).name || "Arham", t: t.trim() || "chased" }); if (typeof act === "function") act("chase"); save(); render(); }
 function sampleAlerts() { return openSamples().filter(o => !chasedToday(o) || sampleDay(o) >= 8); }
 function sampleBanner(force) {
   const u = me(), role = u ? roleOf(u) : "owner", A = sampleAlerts().filter(o => !u || role === "samples" || (o.by || "").toLowerCase().split(" ")[0] === (u.name || "").toLowerCase().split(" ")[0] || !o.by);
@@ -367,7 +370,7 @@ function viewGoals() {
   return h;
 }
 const _vt23 = viewToday;
-viewToday = function () { if (tab === "smp") return viewSmp(); if (tab === "me") return viewMe(); if (tab === "goals") return viewGoals(); return _vt23(); };
+viewToday = function () { if (tab === "smp") return viewSmp(); if (tab === "me") return viewMe(); if (tab === "goals") return viewGoals(); if (tab === "rep") return viewRep(); return _vt23(); };
 
 // ---------- tabs + render wrapper ----------
 TABS.splice(1, 0, ["me", "🏠", "My day"]);
@@ -380,7 +383,6 @@ render = function () {
   if (staff) {
     const allow = userTabs(me()); STAFF_TABS.length = 0; allow.forEach(t => STAFF_TABS.push(t));
     if (landed22 !== meId()) { landed22 = meId(); tab = "me"; } else if (!allow.includes(tab)) tab = "me";
-    TABS.length = 0; keep.filter(t => t[0] !== "goals").forEach(t => TABS.push(t));
   } else { TABS.length = 0; keep.filter(t => t[0] !== "me").forEach(t => TABS.push(t)); }
   try { _r22(); } finally { TABS.length = 0; keep.forEach(t => TABS.push(t)); }
   try { const v = document.getElementById("v"); if (v && tab !== "smp" && tab !== "me") { const b = sampleBanner(); if (b) v.insertAdjacentHTML("afterbegin", b); } } catch (e) { }

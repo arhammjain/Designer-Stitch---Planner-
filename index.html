@@ -121,7 +121,7 @@ rows.push({k,s,e,dur})});
 const last=[...rows].reverse().find(r=>r.e),eta=last?last.e:t;
 out[o.id]={rows,eta,quote:addWork(eta,S.settings.d.buffer)}}
 return out}
-const rank=x=>x.type==="print"?0:x.kind==="sample"?1:2;
+const rank=x=>x.kind==="sample"?0:x.type==="print"?1:2;
 function insertAt(list,o){if(o.top)return 0;const i=list.findIndex(x=>rank(x)>rank(o));return i<0?list.length:i}
 let tab="todo",open=null,armed=null,msg="";
 const blank=()=>({vendor:"",rs:{},due:"",value:"",credit:"",ld:{screens:"",trims:"",other:""},photos:[],pmod:"",chart:{rows:{}},szn:"",sizechart:"",ratio:"",wash:"",pps:"",code:"",po:null,parcels:[],gar:"tee",batches:1,pcap:"",ov:{},kind:"production",type:"full",buyer:"",style:"",qty:100,start:iso(new Date()),fabric:"",colour:"",fqty:"",trims:"",pnotes:"",emb:false,top:false});
@@ -486,4 +486,5 @@ render();initDb();new MutationObserver(()=>{const b=document.querySelector("#ov 
 <script src="ops19.js"></script>
 <script src="ops20.js"></script>
 <script src="ops21.js"></script>
-<script src="ops22.js"></script></body></html>
+<script src="ops22.js"></script>
+<script src="ops23.js"></script></body></html>
