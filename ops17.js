@@ -1,5 +1,5 @@
 // Round 18: (1) challans with many products, (2) payments due in Billing + payments and job cards on every order
-// (also completed ones), (3) staff logins: Rakhi / Dubey see only Challans, Planner, New order and Counts.
+// (also completed ones), (3) staff logins: Natasha / Dubey see only Challans, Planner, New order and Counts.
 
 // ======================================================================
 // 1. CHALLAN WITH MANY PRODUCTS
@@ -92,27 +92,27 @@ function viewCounts() {
     (need.length ? deskProduction().split('<div class="mu" style="margin:14px 0 6px">What each department')[0] : "") + h;
 }
 async function loginTry() {
-  const who = document.getElementById("lg_u").value, pin = document.getElementById("lg_p").value, m = document.getElementById("lg_m"), h = await sha(pin);
-  if (who === "owner" ? h === S.ownerPinH : (users().find(u => u.id === who) || {}).pinH === h) { localStorage.setItem("dsUser", who); document.getElementById("lg").remove(); tab = who === "owner" ? "todo" : "plan"; render(); }
-  else m.textContent = "Wrong PIN.";
+  const who = document.getElementById("lg_u").value, pin = document.getElementById("lg_p").value, m = document.getElementById("lg_m"), h = await sha(pin), h2 = await sha(pin.trim()), want = who === "owner" ? S.ownerPinH : (users().find(u => u.id === who) || {}).pinH;
+  if (want && (h === want || h2 === want)) { localStorage.setItem("dsUser", who); document.getElementById("lg").remove(); tab = who === "owner" ? "todo" : "plan"; render(); }
+  else m.textContent = "Wrong PIN or password. It is case-sensitive.";
 }
 function loginShow() {
   if (document.getElementById("lg")) return; const d = document.createElement("div"); d.id = "lg";
   d.style.cssText = "position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px";
-  d.innerHTML = `<div class="card" style="max-width:380px;width:100%"><b style="font-size:18px">Who is using the app?</b><label>Name<select id="lg_u"><option value="owner">${esc(tn("owner"))} (owner)</option>${users().map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select></label><label>PIN<input id="lg_p" type="password" inputmode="numeric" onkeydown="if(event.key==='Enter')loginTry()"></label><button class="pri" style="width:100%;margin-top:10px" onclick="loginTry()">Open</button><div id="lg_m" class="mu" style="margin-top:6px"></div></div>`;
+  d.innerHTML = `<div class="card" style="max-width:380px;width:100%"><b style="font-size:18px">Who is using the app?</b><label>Name<select id="lg_u"><option value="owner">${esc(tn("owner"))} (owner)</option>${users().map(u => `<option value="${u.id}">${esc(u.name)}</option>`).join("")}</select></label><label>PIN or password<input id="lg_p" type="password" inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')loginTry()"></label><button class="pri" style="width:100%;margin-top:10px" onclick="loginTry()">Open</button><div id="lg_m" class="mu" style="margin-top:6px"></div></div>`;
   document.body.appendChild(d); setTimeout(() => document.getElementById("lg_p").focus(), 50);
 }
 function logout() { localStorage.removeItem("dsUser"); if (S.ownerPinH) loginShow(); render(); }
-async function ownerPin() { const p = prompt("Set the owner PIN (4–8 digits). Staff will need their own PIN; you need this one to see everything."); if (!p || p.length < 4) return; S.ownerPinH = await sha(p); localStorage.setItem("dsUser", "owner"); save(); render(); }
-async function userAdd() { const n = document.getElementById("us_n").value.trim(), p = document.getElementById("us_p").value.trim(); if (!n || p.length < 4) { alert("Enter the name and a PIN of at least 4 digits."); return; } users().push({ id: "u" + Date.now(), name: n, pinH: await sha(p), tabs: STAFF_TABS }); save(); render(); }
-async function userPin(id) { const p = prompt("New PIN (4–8 digits):"); if (!p || p.length < 4) return; users().find(u => u.id === id).pinH = await sha(p); save(); render(); }
+async function ownerPin() { const p = prompt("Set the owner PIN or password (4 or more letters/digits). Staff will need their own PIN; you need this one to see everything."); if (!p || p.length < 4) return; S.ownerPinH = await sha(p); localStorage.setItem("dsUser", "owner"); save(); render(); }
+async function userAdd() { const n = document.getElementById("us_n").value.trim(), p = document.getElementById("us_p").value.trim(); if (!n || p.length < 4) { alert("Enter the name and a PIN or password of at least 4 characters."); return; } users().push({ id: "u" + Date.now(), name: n, pinH: await sha(p), tabs: STAFF_TABS }); save(); render(); }
+async function userPin(id) { const p = prompt("New PIN or password (4 or more letters/digits):"); if (!p || p.length < 4) return; users().find(u => u.id === id).pinH = await sha(p); save(); render(); }
 function userDel(id) { if (!confirm("Remove this login?")) return; S.users = users().filter(u => u.id !== id); save(); render(); }
 const _vs17 = viewSet;
 viewSet = function () {
-  return `<div class="card"><b>👥 Team logins</b><div class="mu">Staff logins (e.g. Rakhi, Dubey) only see <b>Challans, Planner, New order and Counts</b> – no money, billing, salaries, vendors or settings. Set your owner PIN first; then every device asks who is using it.</div>
+  return `<div class="card"><b>👥 Team logins</b><div class="mu">Staff logins (e.g. Natasha, Dubey) only see <b>Challans, Planner, New order and Counts</b> – no money, billing, salaries, vendors or settings. Set your owner PIN first; then every device asks who is using it.</div>
   ${S.ownerPinH ? `<div class="chip gn" style="margin-top:6px">Owner PIN set · this device: ${meId() === "owner" ? "owner" : esc((me() || {}).name || "–")}</div>` : `<div class="btns"><button class="pri" onclick="ownerPin()">Set owner PIN</button></div>`}
   ${users().map(u => `<div class="st"><div style="flex:1"><b>${esc(u.name)}</b><small>Challans · Planner · New order · Counts</small></div><button onclick="userPin('${u.id}')">Change PIN</button><button class="dg" onclick="userDel('${u.id}')">×</button></div>`).join("")}
-  ${S.ownerPinH ? `<div class="g2"><label>Name<input id="us_n" placeholder="Rakhi"></label><label>PIN for them<input id="us_p" inputmode="numeric" placeholder="4–8 digits"></label></div><button style="margin-top:8px" onclick="userAdd()">➕ Add staff login</button><div class="btns"><button onclick="ownerPin()">Change owner PIN</button><button onclick="logout()">Switch user on this device</button></div>` : ""}
+  ${S.ownerPinH ? `<div class="g2"><label>Name<input id="us_n" placeholder="Natasha"></label><label>PIN or password for them<input id="us_p" inputmode="text" autocapitalize="off" placeholder="4+ letters or digits"></label></div><button style="margin-top:8px" onclick="userAdd()">➕ Add staff login</button><div class="btns"><button onclick="ownerPin()">Change owner PIN</button><button onclick="logout()">Switch user on this device</button></div>` : ""}
   <div class="mu" style="margin-top:6px">On a staff phone: open the app, turn on Cloud sync (scan the QR from your device), then log in with their name and PIN. Note: this keeps screens tidy and private in daily use; it is not bank-grade security.</div></div>` + _vs17();
 };
 // render guard: staff only see their tabs; everyone without a login sees the login card
