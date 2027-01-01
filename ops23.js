@@ -76,8 +76,8 @@ render = function () {
     notifyCheck();
   } catch (e) { }
 };
-// put Samples right after Home
-(function () { const i = TABS.findIndex(t => t[0] === "smp"); const m = TABS.findIndex(t => t[0] === "me"); if (i > 0) { const [x] = TABS.splice(i, 1); TABS.splice((m >= 0 ? m : 0) + 1, 0, x); } })();
+// put Samples right next to Orders (after My day / Home when Orders is not in the bar)
+(function () { const i = TABS.findIndex(t => t[0] === "smp"); if (i < 0) return; const [x] = TABS.splice(i, 1); const o = TABS.findIndex(t => t[0] === "orders"), m = TABS.findIndex(t => t[0] === "me"); TABS.splice(o >= 0 ? o + 1 : (m >= 0 ? m : 0) + 1, 0, x); })();
 // pick up new versions without a double reopen
 if ("serviceWorker" in navigator) { let reloaded = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (reloaded || document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; reloaded = true; location.reload(); }); document.addEventListener("visibilitychange", () => { if (!document.hidden) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => { }); }); }
 
